@@ -1,0 +1,18 @@
+{
+  "limits": {
+    "budget": 100, "max_unit_cost": 25, "min_profit": 8, "min_roi": 0.50,
+    "min_sales": 5, "sales_days": 7, "max_quantity": 3,
+    "purchase_tax": 0.09, "buyer_tax_estimate": 0.09, "ebay_fee": 0.15,
+    "fixed_fee": 0.40, "packing": 0.50, "reserve_rate": 0.03, "price_haircut": 0.10,
+    "alert_unverified_restock": true
+  },
+  "products": [
+    {"id":"needoh-nice-cube","name":"NeeDoh Nice Cube","category":"Fidget toys","url":"https://schylling.com/product/needoh-nice-cube/","search":"NeeDoh Nice Cube Schylling new","inbound":7,"outbound":6,"max_price":8},
+    {"id":"needoh-nice-berg","name":"NeeDoh Nice Berg","category":"Fidget toys","url":"https://schylling.com/product/needoh-nice-berg/","search":"NeeDoh Nice Berg Schylling new","inbound":7,"outbound":8,"max_price":15},
+    {"id":"needoh-dream-drop","name":"NeeDoh Dream Drop","category":"Fidget toys","url":"https://schylling.com/product/needoh-dream-drop/","search":"NeeDoh Dream Drop Schylling new","inbound":7,"outbound":6,"max_price":8},
+    {"id":"needoh-gumdrop","name":"NeeDoh Gumdrop","category":"Fidget toys","url":"https://schylling.com/product/needoh-gumdrop/","search":"NeeDoh Gumdrop Schylling new","inbound":7,"outbound":6,"max_price":8},
+    {"id":"needoh-nice-cube-swirl","name":"NeeDoh Nice Cube Swirl","category":"Fidget toys","url":"https://schylling.com/product/needoh-nice-cube-swirl/","search":"NeeDoh Nice Cube Swirl Schylling new","inbound":7,"outbound":6,"max_price":8},
+    {"id":"squish-dmitri-clip","name":"3.5-Inch Dmitri the Dark Grey Wolf Clip","category":"Squishmallows","url":"https://shop.jazwares.com/products/squishmallows-dmitri-the-dark-grey-wolf-clip","search":"Squishmallows Dmitri wolf 3.5 clip new","inbound":7,"outbound":6,"max_price":8},
+    {"id":"jellycat-black-hole","name":"Amuseables Black Hole Bag Charm","category":"Jellycat","url":"https://us.jellycat.com/amuseables-black-hole-bag-charm/","search":"Jellycat Amuseables Black Hole Bag Charm new","inbound":8,"outbound":6,"max_price":15}
+  ]
+}
