@@ -1,18 +1,714 @@
 {
   "limits": {
-    "budget": 100, "max_unit_cost": 25, "min_profit": 8, "min_roi": 0.50,
-    "min_sales": 5, "sales_days": 7, "max_quantity": 3,
-    "purchase_tax": 0.09, "buyer_tax_estimate": 0.09, "ebay_fee": 0.15,
-    "fixed_fee": 0.40, "packing": 0.50, "reserve_rate": 0.03, "price_haircut": 0.10,
-    "alert_unverified_restock": true
+    "budget": 100,
+    "max_unit_cost": 25,
+    "min_profit": 8,
+    "min_roi": 0.5,
+    "min_sales": 5,
+    "sales_days": 7,
+    "max_quantity": 3,
+    "purchase_tax": 0.09,
+    "buyer_tax_estimate": 0.09,
+    "ebay_fee": 0.15,
+    "fixed_fee": 0.4,
+    "packing": 0.5,
+    "reserve_rate": 0.03,
+    "price_haircut": 0.1,
+    "alert_unverified_restock": true,
+    "max_alerts_per_run": 6,
+    "price_drop_realert": 0.12,
+    "health_hour_central": 9,
+    "stock_fresh_minutes": 40
   },
   "products": [
-    {"id":"needoh-nice-cube","name":"NeeDoh Nice Cube","category":"Fidget toys","url":"https://schylling.com/product/needoh-nice-cube/","search":"NeeDoh Nice Cube Schylling new","inbound":7,"outbound":6,"max_price":8},
-    {"id":"needoh-nice-berg","name":"NeeDoh Nice Berg","category":"Fidget toys","url":"https://schylling.com/product/needoh-nice-berg/","search":"NeeDoh Nice Berg Schylling new","inbound":7,"outbound":8,"max_price":15},
-    {"id":"needoh-dream-drop","name":"NeeDoh Dream Drop","category":"Fidget toys","url":"https://schylling.com/product/needoh-dream-drop/","search":"NeeDoh Dream Drop Schylling new","inbound":7,"outbound":6,"max_price":8},
-    {"id":"needoh-gumdrop","name":"NeeDoh Gumdrop","category":"Fidget toys","url":"https://schylling.com/product/needoh-gumdrop/","search":"NeeDoh Gumdrop Schylling new","inbound":7,"outbound":6,"max_price":8},
-    {"id":"needoh-nice-cube-swirl","name":"NeeDoh Nice Cube Swirl","category":"Fidget toys","url":"https://schylling.com/product/needoh-nice-cube-swirl/","search":"NeeDoh Nice Cube Swirl Schylling new","inbound":7,"outbound":6,"max_price":8},
-    {"id":"squish-dmitri-clip","name":"3.5-Inch Dmitri the Dark Grey Wolf Clip","category":"Squishmallows","url":"https://shop.jazwares.com/products/squishmallows-dmitri-the-dark-grey-wolf-clip","search":"Squishmallows Dmitri wolf 3.5 clip new","inbound":7,"outbound":6,"max_price":8},
-    {"id":"jellycat-black-hole","name":"Amuseables Black Hole Bag Charm","category":"Jellycat","url":"https://us.jellycat.com/amuseables-black-hole-bag-charm/","search":"Jellycat Amuseables Black Hole Bag Charm new","inbound":8,"outbound":6,"max_price":15}
+    {
+      "id": "needoh-nice-cube",
+      "name": "NeeDoh Nice Cube",
+      "category": "Fidget toys",
+      "url": "https://schylling.com/product/needoh-nice-cube/",
+      "search": "NeeDoh Nice Cube Schylling new",
+      "inbound": 7,
+      "outbound": 6,
+      "max_price": 8,
+      "product_id": "needoh-nice-cube",
+      "retailer": "Schylling",
+      "access": "page",
+      "interval_minutes": 30
+    },
+    {
+      "id": "needoh-nice-berg",
+      "name": "NeeDoh Nice Berg",
+      "category": "Fidget toys",
+      "url": "https://schylling.com/product/needoh-nice-berg/",
+      "search": "NeeDoh Nice Berg Schylling new",
+      "inbound": 7,
+      "outbound": 8,
+      "max_price": 15,
+      "product_id": "needoh-nice-berg",
+      "retailer": "Schylling",
+      "access": "page",
+      "interval_minutes": 30
+    },
+    {
+      "id": "needoh-dream-drop",
+      "name": "NeeDoh Dream Drop",
+      "category": "Fidget toys",
+      "url": "https://schylling.com/product/needoh-dream-drop/",
+      "search": "NeeDoh Dream Drop Schylling new",
+      "inbound": 7,
+      "outbound": 6,
+      "max_price": 8,
+      "product_id": "needoh-dream-drop",
+      "retailer": "Schylling",
+      "access": "page",
+      "interval_minutes": 30
+    },
+    {
+      "id": "needoh-gumdrop",
+      "name": "NeeDoh Gumdrop",
+      "category": "Fidget toys",
+      "url": "https://schylling.com/product/needoh-gumdrop/",
+      "search": "NeeDoh Gumdrop Schylling new",
+      "inbound": 7,
+      "outbound": 6,
+      "max_price": 8,
+      "product_id": "needoh-gumdrop",
+      "retailer": "Schylling",
+      "access": "page",
+      "interval_minutes": 30
+    },
+    {
+      "id": "needoh-nice-cube-swirl",
+      "name": "NeeDoh Nice Cube Swirl",
+      "category": "Fidget toys",
+      "url": "https://schylling.com/product/needoh-nice-cube-swirl/",
+      "search": "NeeDoh Nice Cube Swirl Schylling new",
+      "inbound": 7,
+      "outbound": 6,
+      "max_price": 8,
+      "product_id": "needoh-nice-cube-swirl",
+      "retailer": "Schylling",
+      "access": "page",
+      "interval_minutes": 30
+    },
+    {
+      "id": "squish-dmitri-clip",
+      "name": "3.5-Inch Dmitri the Dark Grey Wolf Clip",
+      "category": "Squishmallows",
+      "url": "https://shop.jazwares.com/products/squishmallows-dmitri-the-dark-grey-wolf-clip",
+      "search": "Squishmallows Dmitri wolf 3.5 clip new",
+      "inbound": 7,
+      "outbound": 6,
+      "max_price": 8,
+      "product_id": "squish-dmitri-clip",
+      "retailer": "Jazwares",
+      "access": "manual",
+      "note": "Direct automated commercial monitoring restricted by retailer terms; do not source for resale without permission.",
+      "interval_minutes": 30
+    },
+    {
+      "id": "jellycat-black-hole",
+      "name": "Amuseables Black Hole Bag Charm",
+      "category": "Jellycat",
+      "url": "https://us.jellycat.com/amuseables-black-hole-bag-charm/",
+      "search": "Jellycat Amuseables Black Hole Bag Charm new",
+      "inbound": 8,
+      "outbound": 6,
+      "max_price": 15,
+      "product_id": "jellycat-black-hole",
+      "retailer": "Jellycat",
+      "access": "manual",
+      "note": "Direct automated commercial monitoring restricted by retailer terms; do not source for resale without permission.",
+      "interval_minutes": 30
+    },
+    {
+      "id": "needoh-nice-ice-baby-schylling",
+      "product_id": "needoh-nice-ice-baby",
+      "name": "NeeDoh Nice Ice Baby",
+      "category": "Fidget toys",
+      "url": "https://schylling.com/product/needoh-nice-ice-baby/",
+      "retailer": "Schylling",
+      "access": "page",
+      "search": "NeeDoh Nice Ice Baby new single",
+      "max_price": 4,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30
+    },
+    {
+      "id": "needoh-color-change-schylling",
+      "product_id": "needoh-color-change",
+      "name": "Color Changing NeeDoh",
+      "category": "Fidget toys",
+      "url": "https://schylling.com/product/color-changing-nee-doh/",
+      "retailer": "Schylling",
+      "access": "page",
+      "search": "Color Changing NeeDoh new single",
+      "max_price": 7,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30
+    },
+    {
+      "id": "needoh-teenie-fuzz-schylling",
+      "product_id": "needoh-teenie-fuzz",
+      "name": "Teenie NeeDoh Fuzz Ball",
+      "category": "Fidget toys",
+      "url": "https://schylling.com/product/teenie-needoh-fuzz-ball/",
+      "retailer": "Schylling",
+      "access": "page",
+      "search": "Teenie NeeDoh Fuzz Ball new single",
+      "max_price": 9,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30
+    },
+    {
+      "id": "needoh-super-fuzz-schylling",
+      "product_id": "needoh-super-fuzz",
+      "name": "Super NeeDoh Fuzz Ball",
+      "category": "Fidget toys",
+      "url": "https://schylling.com/product/super-needoh-fuzz-ball/",
+      "retailer": "Schylling",
+      "access": "page",
+      "search": "Super NeeDoh Fuzz Ball new single",
+      "max_price": 12,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30
+    },
+    {
+      "id": "needoh-ginger-glowman-schylling",
+      "product_id": "needoh-ginger-glowman",
+      "name": "NeeDoh Ginger Glowman",
+      "category": "Fidget toys",
+      "url": "https://schylling.com/product/needoh-ginger-glowman/",
+      "retailer": "Schylling",
+      "access": "page",
+      "search": "NeeDoh Ginger Glowman new single",
+      "max_price": 10,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30
+    },
+    {
+      "id": "needoh-polar-penguin-schylling",
+      "product_id": "needoh-polar-penguin",
+      "name": "NeeDoh Polar Glow Penguin",
+      "category": "Fidget toys",
+      "url": "https://schylling.com/product/needoh-polar-glow-penguin/",
+      "retailer": "Schylling",
+      "access": "page",
+      "search": "NeeDoh Polar Glow Penguin new single",
+      "max_price": 10,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30
+    },
+    {
+      "id": "needoh-nice-cube-toys-and-co",
+      "product_id": "needoh-nice-cube",
+      "name": "NeeDoh Nice Cube",
+      "category": "Fidget toys",
+      "url": "https://toysandco.com/product/nice-cube-needoh/",
+      "retailer": "Toys & Co.",
+      "access": "page",
+      "search": "NeeDoh Nice Cube new single",
+      "max_price": 8,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "aliases": [
+        "Nice Cube NeeDoh"
+      ],
+      "sku": "SCNCBND"
+    },
+    {
+      "id": "needoh-dream-drop-toys-and-co",
+      "product_id": "needoh-dream-drop",
+      "name": "NeeDoh Dream Drop",
+      "category": "Fidget toys",
+      "url": "https://toysandco.com/product/dream-drop-needoh/",
+      "retailer": "Toys & Co.",
+      "access": "page",
+      "search": "NeeDoh Dream Drop new single",
+      "max_price": 8,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "aliases": [
+        "Dream Drop NeeDoh"
+      ],
+      "sku": "SCDRDND"
+    },
+    {
+      "id": "needoh-gumdrop-toys-and-co",
+      "product_id": "needoh-gumdrop",
+      "name": "NeeDoh Gumdrop",
+      "category": "Fidget toys",
+      "url": "https://toysandco.com/product/gum-drop-nee-doh/",
+      "retailer": "Toys & Co.",
+      "access": "page",
+      "search": "NeeDoh Gumdrop new single",
+      "max_price": 8,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "aliases": [
+        "Gum Drop NeeDoh"
+      ],
+      "sku": "SCGDND"
+    },
+    {
+      "id": "needoh-nice-ice-baby-toys-and-co",
+      "product_id": "needoh-nice-ice-baby",
+      "name": "NeeDoh Nice Ice Baby",
+      "category": "Fidget toys",
+      "url": "https://toysandco.com/product/nice-ice-baby-needoh/",
+      "retailer": "Toys & Co.",
+      "access": "page",
+      "search": "NeeDoh Nice Ice Baby new single",
+      "max_price": 4,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "aliases": [
+        "Nice Ice Baby NeeDoh"
+      ]
+    },
+    {
+      "id": "needoh-groovy-glob-toys-and-co",
+      "product_id": "needoh-groovy-glob",
+      "name": "Groovy Glob NeeDoh",
+      "category": "Fidget toys",
+      "url": "https://toysandco.com/product/groovy-glob-needoh/",
+      "retailer": "Toys & Co.",
+      "access": "page",
+      "search": "Groovy Glob NeeDoh new single",
+      "max_price": 7,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "aliases": [
+        "Groovy Glob NeeDoh"
+      ]
+    },
+    {
+      "id": "needoh-hot-shot-teenie-toys-and-co",
+      "product_id": "needoh-hot-shot-teenie",
+      "name": "Hot Shot Teenie NeeDoh",
+      "category": "Fidget toys",
+      "url": "https://toysandco.com/product/hot-shot-teenie-needoh/",
+      "retailer": "Toys & Co.",
+      "access": "page",
+      "search": "Hot Shot Teenie NeeDoh new single",
+      "max_price": 10,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "aliases": [
+        "Hot Shot Teenie NeeDoh"
+      ]
+    },
+    {
+      "id": "needoh-color-change-cube-toys-and-co",
+      "product_id": "needoh-color-change-cube",
+      "name": "Color Change Cube Needoh",
+      "category": "Fidget toys",
+      "url": "https://toysandco.com/product/color-change-cube-needoh/",
+      "retailer": "Toys & Co.",
+      "access": "page",
+      "search": "Color Change Cube Needoh new single",
+      "max_price": 9,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "aliases": [
+        "Color Change Cube Needoh"
+      ]
+    },
+    {
+      "id": "calico-colorful-bunny-bag-toys-and-co",
+      "product_id": "calico-colorful-bunny-bag",
+      "name": "Calico Critters Colorful Bunny Blind Bag",
+      "category": "Blind boxes",
+      "url": "https://toysandco.com/product/colorful-bunny-bld-bag/",
+      "retailer": "Toys & Co.",
+      "access": "page",
+      "search": "Calico Critters Colorful Bunny Blind Bag new single",
+      "max_price": 12,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "aliases": [
+        "Colorful Bunny Bld Bag"
+      ]
+    },
+    {
+      "id": "needoh-gumdrop-target",
+      "product_id": "needoh-gumdrop",
+      "name": "NeeDoh GumDrop Fidget Toy",
+      "category": "Fidget toys",
+      "url": "https://www.target.com/p/-/A-1012454167",
+      "retailer": "Target",
+      "access": "manual",
+      "search": "NeeDoh GumDrop Fidget Toy new single",
+      "max_price": 8,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "note": "Research link only; no automated retailer access without an approved data source."
+    },
+    {
+      "id": "needoh-nice-cube-blue-walmart",
+      "product_id": "needoh-nice-cube-blue",
+      "name": "NeeDoh Nice Cube Blue",
+      "category": "Fidget toys",
+      "url": "https://www.walmart.com/ip/1107995384",
+      "retailer": "Walmart",
+      "access": "manual",
+      "search": "NeeDoh Nice Cube Blue new single",
+      "max_price": 8,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "note": "Research link only; no automated retailer access without an approved data source."
+    },
+    {
+      "id": "needoh-nice-cube-purple-walmart",
+      "product_id": "needoh-nice-cube-purple",
+      "name": "NeeDoh Nice Cube Purple",
+      "category": "Fidget toys",
+      "url": "https://www.walmart.com/ip/3459071077",
+      "retailer": "Walmart",
+      "access": "manual",
+      "search": "NeeDoh Nice Cube Purple new single",
+      "max_price": 8,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "note": "Research link only; no automated retailer access without an approved data source."
+    },
+    {
+      "id": "needoh-nice-cube-swirl-walmart",
+      "product_id": "needoh-nice-cube-swirl",
+      "name": "NeeDoh Nice Cube Swirl",
+      "category": "Fidget toys",
+      "url": "https://www.walmart.com/ip/13099961443",
+      "retailer": "Walmart",
+      "access": "manual",
+      "search": "NeeDoh Nice Cube Swirl new single",
+      "max_price": 8,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "note": "Research link only; no automated retailer access without an approved data source."
+    },
+    {
+      "id": "squish-stickers-five-below",
+      "product_id": "squish-stickers",
+      "name": "Squishmallows Squishy Stickers 5-count",
+      "category": "Squishmallows",
+      "url": "https://www.fivebelow.com/products/squishmallows-squishy-stickers-5-count",
+      "retailer": "Five Below",
+      "access": "manual",
+      "search": "Squishmallows Squishy Stickers 5-count new single",
+      "max_price": 6,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "note": "Research link only; no automated retailer access without an approved data source."
+    },
+    {
+      "id": "squish-macaron-macy's",
+      "product_id": "squish-macaron",
+      "name": "Squishmallows Macaron Plush",
+      "category": "Squishmallows",
+      "url": "https://www.macys.com/shop/product/squishmallows-macaron-plush?ID=16709279",
+      "retailer": "Macy's",
+      "access": "manual",
+      "search": "Squishmallows Macaron Plush new single",
+      "max_price": 12,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "note": "Research link only; no automated retailer access without an approved data source."
+    },
+    {
+      "id": "squish-strawberry-milk-macy's",
+      "product_id": "squish-strawberry-milk",
+      "name": "Squishmallows Strawberry Milk Plush",
+      "category": "Squishmallows",
+      "url": "https://www.macys.com/shop/product/squishmallows-strawberry-milk-plush?ID=16709275",
+      "retailer": "Macy's",
+      "access": "manual",
+      "search": "Squishmallows Strawberry Milk Plush new single",
+      "max_price": 12,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "note": "Research link only; no automated retailer access without an approved data source."
+    },
+    {
+      "id": "needoh-cool-cats-learning-express",
+      "product_id": "needoh-cool-cats",
+      "name": "Cool Cats NeeDoh",
+      "category": "Fidget toys",
+      "url": "https://omaha.learningexpress.com/products/cool-cats-nee-doh",
+      "retailer": "Learning Express",
+      "access": "manual",
+      "search": "Cool Cats NeeDoh new single",
+      "max_price": 7,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "note": "Research link only; no automated retailer access without an approved data source."
+    },
+    {
+      "id": "needoh-nice-cube-rainbow-resource",
+      "product_id": "needoh-nice-cube",
+      "name": "Needoh Nice Cube",
+      "category": "Fidget toys",
+      "url": "https://www.rainbowresource.com/052628.html",
+      "retailer": "Rainbow Resource",
+      "access": "manual",
+      "search": "Needoh Nice Cube new single",
+      "max_price": 8,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "note": "Research link only; no automated retailer access without an approved data source."
+    },
+    {
+      "id": "needoh-nice-ice-baby-rainbow-resource",
+      "product_id": "needoh-nice-ice-baby",
+      "name": "Needoh Nice Ice Baby",
+      "category": "Fidget toys",
+      "url": "https://www.rainbowresource.com/052199.html",
+      "retailer": "Rainbow Resource",
+      "access": "manual",
+      "search": "Needoh Nice Ice Baby new single",
+      "max_price": 4,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "note": "Research link only; no automated retailer access without an approved data source."
+    },
+    {
+      "id": "needoh-dream-drop-rainbow-resource",
+      "product_id": "needoh-dream-drop",
+      "name": "Needoh Dream Drop",
+      "category": "Fidget toys",
+      "url": "https://www.rainbowresource.com/050717.html",
+      "retailer": "Rainbow Resource",
+      "access": "manual",
+      "search": "Needoh Dream Drop new single",
+      "max_price": 8,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "note": "Research link only; no automated retailer access without an approved data source."
+    },
+    {
+      "id": "needoh-gumdrop-rainbow-resource",
+      "product_id": "needoh-gumdrop",
+      "name": "Needoh Gumdrop",
+      "category": "Fidget toys",
+      "url": "https://www.rainbowresource.com/050752.html",
+      "retailer": "Rainbow Resource",
+      "access": "manual",
+      "search": "Needoh Gumdrop new single",
+      "max_price": 8,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "note": "Research link only; no automated retailer access without an approved data source."
+    },
+    {
+      "id": "zorbitz-squishy-dumplin-toys-and-co",
+      "product_id": "zorbitz-squishy-dumplin",
+      "name": "Zorbitz Squishy Dumplin",
+      "category": "Fidget toys",
+      "url": "https://toysandco.com/product/squishy-dumplin/",
+      "retailer": "Toys & Co.",
+      "access": "page",
+      "aliases": [
+        "Squishy Dumplin"
+      ],
+      "search": "Zorbitz Squishy Dumplin new",
+      "max_price": 12,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30
+    },
+    {
+      "id": "toy-network-dumpling-toys-and-co",
+      "product_id": "toy-network-dumpling",
+      "name": "The Toy Network Squish & Stretch Dumpling 3 Inch",
+      "category": "Fidget toys",
+      "url": "https://toysandco.com/product/squish-stretch-dumpling-3-inch/",
+      "retailer": "Toys & Co.",
+      "access": "page",
+      "aliases": [
+        "Squish & Stretch Dumpling 3 Inch"
+      ],
+      "search": "The Toy Network Squish & Stretch Dumpling 3 Inch new",
+      "max_price": 10,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30
+    },
+    {
+      "id": "orb-triplet-dumplings-toys-and-co",
+      "product_id": "orb-triplet-dumplings",
+      "name": "Orb Toys Triplet Dumplings",
+      "category": "Fidget toys",
+      "url": "https://toysandco.com/product/triplet-dumplings/",
+      "retailer": "Toys & Co.",
+      "access": "page",
+      "aliases": [
+        "Triplet Dumplings"
+      ],
+      "search": "Orb Toys Triplet Dumplings new",
+      "max_price": 10,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30
+    },
+    {
+      "id": "rms-mystery-strawberry-five-below",
+      "product_id": "rms-mystery-strawberry",
+      "name": "RMS Mystery Dumpling Strawberry Edition Set",
+      "category": "Fidget toys",
+      "url": "https://www.fivebelow.com/products/mystery-dumpling-strawberry-edition-set--styles-may-vary--9264043?variant=9264044",
+      "retailer": "Five Below",
+      "access": "manual",
+      "aliases": [
+        "Crazy Fun Mystery Dumpling Strawberry Edition Set"
+      ],
+      "search": "RMS Mystery Dumpling Strawberry Edition Set new",
+      "max_price": 8,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30
+    },
+    {
+      "id": "rms-mystery-celebration-five-below",
+      "product_id": "rms-mystery-celebration",
+      "name": "RMS Mystery Dumpling Celebration Edition Set",
+      "category": "Fidget toys",
+      "url": "https://www.fivebelow.com/products/crazy-fun-mystery-dumpling-celebration-edition-set--styles-may-vary--9262103",
+      "retailer": "Five Below",
+      "access": "manual",
+      "aliases": [
+        "Crazy Fun Mystery Dumpling Celebration Edition Set"
+      ],
+      "search": "RMS Mystery Dumpling Celebration Edition Set new",
+      "max_price": 8,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30
+    },
+    {
+      "id": "rms-dot-cake-walmart",
+      "product_id": "rms-dot-cake",
+      "name": "RMS Mystery Squishy Dumpling Dot Cake Edition",
+      "category": "Fidget toys",
+      "url": "https://www.walmart.com/ip/20661206199?classType=REGULAR",
+      "retailer": "Walmart",
+      "access": "manual",
+      "aliases": [
+        "Viral Mystery Squishy Dumpling Dot Cake Edition Toy for Ages 3+, RMS"
+      ],
+      "search": "RMS Mystery Squishy Dumpling Dot Cake Edition new",
+      "max_price": 10,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30
+    },
+    {
+      "id": "squish-chiikawa-five-below",
+      "product_id": "squish-chiikawa",
+      "name": "Squishmallows Chiikawa Character Plush",
+      "category": "Squishmallows",
+      "url": "https://www.fivebelow.com/products/chiikawa-squishmallows-plush-toy-9245090?variant=9245091",
+      "retailer": "Five Below",
+      "access": "manual",
+      "aliases": [
+        "Squishmallows Chiikawa Character Plush"
+      ],
+      "search": "Squishmallows Chiikawa Character Plush new",
+      "max_price": 8,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30
+    }
+  ],
+  "manual_categories": [
+    {
+      "retailer": "Five Below",
+      "url": "https://www.fivebelow.com/categories/toys-and-games/stuffed-animals/squishmallows",
+      "note": "Exclusive and seasonal plush; direct automated commercial monitoring restricted."
+    },
+    {
+      "retailer": "Learning Express",
+      "url": "https://omaha.learningexpress.com/collections/tiktok",
+      "note": "Independent franchise; product and shipping restrictions vary."
+    },
+    {
+      "retailer": "Barnes & Noble",
+      "url": "https://www.barnesandnoble.com/",
+      "note": "Official terms restrict automated access; manual research only."
+    },
+    {
+      "retailer": "Macy's",
+      "url": "https://www.macys.com/",
+      "note": "Partner API requires approval."
+    },
+    {
+      "retailer": "Target",
+      "url": "https://www.target.com/",
+      "note": "Requires authorized data access."
+    },
+    {
+      "retailer": "Walmart",
+      "url": "https://www.walmart.com/",
+      "note": "Marketplace seller identity and authorized feed required."
+    },
+    {
+      "retailer": "Five Below",
+      "url": "https://www.fivebelow.com/categories/toys-and-games/squishy-and-fidget-toys?p=4",
+      "note": "Mystery dumplings and other fidgets; research only."
+    }
+  ],
+  "discovery": [
+    {
+      "retailer": "Schylling",
+      "url": "https://schylling.com/brand/needoh/",
+      "path_prefix": "/product/",
+      "keywords": [
+        "needoh",
+        "nee-doh"
+      ]
+    },
+    {
+      "retailer": "Toys & Co.",
+      "url": "https://toysandco.com/brand/needoh/",
+      "path_prefix": "/product/",
+      "keywords": [
+        "needoh",
+        "nee-doh"
+      ]
+    },
+    {
+      "retailer": "Toys & Co.",
+      "url": "https://toysandco.com/brand/calico-critters/",
+      "path_prefix": "/product/",
+      "keywords": [
+        "blind",
+        "baby",
+        "babies"
+      ]
+    }
   ]
 }

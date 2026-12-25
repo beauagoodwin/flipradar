@@ -1,50 +1,65 @@
-# FlipRadar
+# FlipRadar 2.0
 
-A lightweight, low-cost collectible restock and eBay resale research monitor. This first version prioritizes NeeDoh / fidget toys, inexpensive Squishmallows and discounted Jellycat items. No Pokémon or automatic purchases.
+A low-cost collectible restock and resale research monitor, focused on NeeDoh, mystery squish toys, Squishmallows, Calico Critters and other affordable collectibles. No automatic purchases.
 
-## Start here
+## Quick start
 
-1. In **Settings → Secrets and variables → Actions**, add a repository secret named `DISCORD_WEBHOOK_URL`. Do **not** commit or expose the webhook.
-2. In **Actions → FlipRadar → Run workflow**, choose `test-alert` first. A successful run sends a clearly labeled test message to Discord.
-3. Run again with `scan`. Open the workflow run summary for stock results, including unknown or blocked sources. Scheduled scans run near minutes 7 and 37 each hour (GitHub scheduling may be delayed).
-4. Verify the source's automated-access terms and the site's checkout, shipping, variant and purchase limits. Remove or disable any URL where automated monitoring is not permitted. Respect retailer restrictions.
+- Keep the existing **DISCORD_WEBHOOK_URL** repository secret; never commit or expose it.
+- Open **Actions → FlipRadar → Run workflow**. Choose `test-alert` to test Discord, `health` for a forced scan and health summary, or `scan` for a fresh scan.
+- GitHub Actions wakes around minutes 4, 14, 24, 34, 44 and 54 each hour. Direct product checks are normally spaced at least 30 minutes apart; a blocked host cools down for 12 hours. Scheduling is best-effort and may be delayed.
+- The run summary includes each listing, its availability, cost estimates, and diagnostic reason. A Discord health report arrives after initial deployment and daily after 9 AM Central when a run succeeds.
 
-## What alerts mean
+## Retail coverage
 
-- **RESTOCK — RESEARCH ONLY:** a matching structured retail offer appears in stock within the price/cost ceiling. No reliable sold-price comparison is yet available. The alert includes the minimum comparable selling price necessary, a retail link and an eBay completed-sales link. It is **not** a recommendation to buy.
-- **FLIP CANDIDATE:** at least five recent matching completed sales have been supplied and the conservative estimated net profit and ROI meet both thresholds. It is still not a guaranteed sale, not a guaranteed profit and not auto-checkout.
-- Unknown stock is never treated as in stock. Blocked or ambiguous pages are skipped; the monitor does not bypass retailer blocks or CAPTCHA. It checks robots.txt, staggers requests, uses public structured data and does not scrape eBay sold listings.
+40 listing entries, associated with exact product groups across retailers. 22 direct public product-page entries at Schylling and Toys & Co. are eligible for conservative structured-data checks, subject to permission, robots.txt and host availability. Confirm automated-access permission before continuing to use any source; disable a source if permission is unclear. The other 18 entries are research/manual links or candidates for an authorized data feed, **not** automatically scraped.
 
-## Starter products and estimated costs
+Manual links include Five Below, Macy's, Walmart, Target, Learning Express, Rainbow Resource, Jazwares and Jellycat, plus a Barnes & Noble category link. Retailer restrictions, independent franchise policies and shipping requirements vary. No access-control bypass, proxy evasion, CAPTCHA solving, automated checkout or fake accounts. A blocked, ambiguous or stale observation is unknown. A storefront showing stock is not a guarantee of fulfillment.
 
-The initial watchlist consists of official product links for NeeDoh Nice Cube, Nice Cube Swirl, Nice Berg, Gumdrop, Dream Drop; Squishmallows Dmitri wolf clip; and Jellycat Amuseables Black Hole Bag Charm (discount-only research). Schylling has previously reported that online orders were temporarily paused; the monitor treats that banner as unavailable rather than trusting the Add to Cart markup. Product links were identified from the official retailer product pages on December 24, 2026; stock, price and structured markup have **not** been verified live by the deployed monitor yet.
+## Discord alerts
 
-Edit `config.json` to add an exact product, official retail URL, model-specific eBay search, max shelf price, estimated per-unit inbound shipping and outbound postage. Current defaults: $100 test budget, $25 maximum landed cost, $8 minimum net profit, 50% minimum ROI, five comparable unique completed sales within seven days, maximum three units for one hypothetical product. These are **filters**, not cumulative spending enforcement. Estimate actual inbound shipping per order and taxes before buying. An unknown price or ambiguous marketplace seller is not a trustworthy listing.
+- **RESTOCK — RESEARCH ONLY:** matching in-stock retail offer within the cost ceiling, without enough completed-sale data. Includes the minimum comparable selling price needed and an eBay completed-listings link.
+- **FLIP CANDIDATE:** at least five recent, matching completed sales and estimated net profit and ROI meet both thresholds. Verify before purchasing; no guaranteed profit.
+- **Discovery research (not verified stock):** public search findings saved to `research.json`. They are leads, never confirmed availability or resale value. An updated fresh research digest is sent only when its contents change. For the supported catalogs, the scan also lists newly discovered product links for manual review; it never automatically adds them to the active watchlist.
+- **Monitor health:** results per retailer and whether feeds are connected. Unknown is not out of stock or in stock.
 
-## Supply actual eBay sold comps
+Matching items at different stores are grouped so the cheapest qualifying offer wins. Repeated alerts are suppressed unless stock is confirmed unavailable and returns, a research candidate becomes qualified, or landed cost falls at least 12%. Cache eviction can occasionally cause repeat alerts.
 
-Open the completed listings link in a notification, or use [eBay Product Research](https://www.ebay.com/sh/research). Review **exact item/size/variant, new condition, genuine, same quantity**, not mixed lots or asking prices. Add each matching completed sale to `sales.csv` as:
+## Budget guardrails
+
+Defaults: $100 hypothetical test budget, $25 maximum estimated landed cost, $8 minimum estimated net profit, 50% minimum ROI, five unique completed sales within seven days, maximum three units per hypothetical product. These are filters, not actual cumulative spending enforcement. The program never purchases anything.
+
+Estimates use lower-quartile observed gross completed-sale price with a 10% haircut, inbound shipping and purchase tax, outbound shipping, packing, 15% variable selling fee (including estimated buyer tax), $0.40 fixed fee and 3% reserve. These are configurable planning assumptions, not fee quotes. Verify actual shipping, fees, variant, condition, seller and purchase limits. No income tax or actual returns/time costs are included.
+
+## Actual completed eBay sales
+
+Open the completed listings link or [eBay Product Research](https://www.ebay.com/sh/research). Record exact same item, size and variant, new genuine single-unit products, actual completed prices (not asking prices or unknown accepted offers). Add to `sales.csv`:
 
 ```csv
 product_id,sale_id,sold_date,gross_usd,source_url
 ```
 
-Use the stable listing ID, date in YYYY-MM-DD, actual USD price **including buyer-paid postage but excluding buyer tax**, and direct eBay listing URL. Do not estimate accepted offers when their true sold price is unavailable. The file starts empty rather than inventing sales. Because the repository is public, do not put private customer data, your own order IDs or financial details in it; only public comparable listing IDs and prices. Automatic sold-price ingestion and viral trend discovery are future integrations requiring authorized data access.
+Use stable matching listing IDs, YYYY-MM-DD, USD gross sale price including buyer-paid shipping but excluding buyer tax, and an eBay listing URL. The public repo starts with zero comps; do not enter personal order/customer information. eBay's Marketplace Insights access is limited; Browse API is not a sold-price source. The monitor does not scrape eBay.
 
-The model uses the lower quartile observed gross comp, then a 10% haircut; estimates purchase tax, inbound/outbound shipping, packing, 15% variable eBay fee (including estimated buyer tax), fixed $0.40 fee and a 3% reserve. These are configurable planning assumptions, not actual eBay fee quotes. It does not calculate income tax, actual return/refund losses or time spent.
+## Optional approved feeds
 
-## Local use
+For a retailer/partner data provider that expressly authorizes your use, add Actions secrets `APPROVED_RETAIL_FEED_URL` and (if required) `APPROVED_RETAIL_FEED_TOKEN`. For authorized actual completed-sale data, use `APPROVED_SALES_FEED_URL` and `APPROVED_SALES_FEED_TOKEN`. These must be HTTPS JSON endpoints, no redirects. No feed is bundled or paid for. Tokens and endpoints are never printed. The provider or your authorized integration must return a top-level `items` list.
 
-Python 3.10+ (standard library only):
+Retail rows must contain: `listing_id` (exact config ID), `product_id`, exact `url` from config, `currency: "USD"`, ISO timestamp with timezone `observed_at`, `seller_verified: true`, `ships_to_us: true`, `stock: "in_stock"` or `"unavailable"`, and positive numeric `price` for in-stock. Signals older than 40 minutes, ambiguous sellers, conflicting prices or missing required fields fail closed.
+
+Sale rows use the CSV fields plus `verified: true`, `condition: "new"`, `quantity: 1`, `completed: true`, `currency: "USD"`, `gross_includes_shipping: true`. Only verified exact completed-sale inputs count; no automatic sold-price provider currently configured.
+
+Research JSON uses `checked_at` (ISO timezone timestamp) and `items` of `name`, `retailer`, public HTTPS `url`, and short `evidence`. Findings expire after 36 hours and do not feed stock decisions.
+
+## Local development
+
+Python 3.10+; standard library only.
+
 ```sh
 python3 -m unittest discover -s tests -v
 python3 monitor.py --dry-run
-python3 monitor.py
+python3 monitor.py --test-alert
 ```
-To test Discord locally, set the webhook as an environment variable securely, then run `python3 monitor.py --test-alert`. Never place secrets in tracked files. `report.md` and `report.json` are generated locally; the Actions run summary contains the latest scan. Last-sent alerts are cached per run; an out-of-stock observation resets the alert. Cache eviction can occasionally cause repeat alerts.
 
-## Limits
+Dry run does not send messages or change notification state, but writes report.json and report.md. Only tracked configuration, research and source files belong on GitHub. Keep all API credentials and Discord webhook out of source control. If the repository becomes private, check GitHub Actions usage and costs before running frequently.
 
-Scheduled jobs are best-effort, not instant. Some stores deny automated access or provide stock only with JavaScript or regional controls; those are unknown, not an opportunity. If this repo becomes private, check Actions billing quotas or slow down scheduling before enabling paid usage. Never purchase based solely on an alert. Do not use automated checkout, impose no fake accounts, and honor retailer limits. The only network requests are to configured public retail URLs, their robots policies, and the Discord webhook.
-
-Sources: [Schylling official NeeDoh](https://schylling.com/needoh/), [Jazwares](https://shop.jazwares.com/), [Jellycat](https://us.jellycat.com/), [GitHub Actions schedules](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax), [Discord webhook docs](https://docs.discord.com/developers/resources/webhook).
+See [GitHub Actions scheduling](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax), [eBay API access](https://developer.ebay.com/), and the applicable retailer terms. A public product page is not by itself permission to automate commercial data collection.

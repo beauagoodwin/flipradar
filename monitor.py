@@ -5,19 +5,21 @@ import csv
 import datetime as dt
 import json
 import math
+import hashlib
 import os
 import re
-import statistics
 import sys
 import time
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.parse import urlsplit, urlencode
+from urllib.parse import urlsplit, urlencode, urljoin
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.robotparser import RobotFileParser
+from zoneinfo import ZoneInfo
+from collections import Counter
 
-AGENT = "FlipRadar/1.0 (low-frequency public product availability monitor)"
+AGENT = "Agent/FlipRadar (low-frequency public availability monitor)"
 ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 3_000_000
 PAUSE = ("taking a short pause on new orders", "we are not accepting online orders",
@@ -32,30 +34,55 @@ OPENER = build_opener(NoRedirect())
 class ProductParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.jsonld = []
-        self.text = []
-        self.script = False
-        self.json_script = False
-        self.style = False
-        self.buf = []
+        self.jsonld, self.text, self.headings, self.links, self.meta = [], [], [], [], {}
+        self.stock, self.variations = [], []
+        self.script = self.json_script = self.style = self.heading = False
+        self.buf, self.hbuf = [], []
+        self.link, self.linkbuf = None, []
+        self.canonical = None
     def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
         if tag == "script":
             self.script = True
-            self.json_script = dict(attrs).get("type", "").lower() == "application/ld+json"
+            self.json_script = a.get("type","").lower() == "application/ld+json"
             self.buf = []
-        if tag == "style":
-            self.style = True
+        if tag == "style": self.style = True
+        if tag == "h1":
+            self.heading = True
+            self.hbuf = []
+        if tag == "meta":
+            key=a.get("property") or a.get("itemprop") or a.get("name")
+            if key and a.get("content"): self.meta[key.lower()]=a["content"]
+        if tag == "link" and a.get("rel") == "canonical": self.canonical=a.get("href")
+        if tag == "a": self.link=a.get("href"); self.linkbuf=[]
+        if tag in ("p","span","div"):
+            classes=set(a.get("class","").split())
+            if "stock" in classes:
+                if "out-of-stock" in classes: self.stock.append("OutOfStock")
+                if "in-stock" in classes: self.stock.append("InStock")
+        if tag == "form" and "variations_form" in a.get("class","") and a.get("data-product_variations"):
+            try:
+                vs=json.loads(a["data-product_variations"])
+                if isinstance(vs,list): self.variations.extend(vs)
+            except (ValueError,TypeError): pass
     def handle_endtag(self, tag):
         if tag == "script":
             if self.json_script:
                 try: self.jsonld.append(json.loads("".join(self.buf)))
                 except (ValueError, TypeError): pass
             self.script = self.json_script = False
-        if tag == "style":
-            self.style = False
+        if tag == "style": self.style = False
+        if tag == "h1" and self.heading:
+            self.headings.append(" ".join(self.hbuf)); self.heading=False
+        if tag == "a" and self.link:
+            self.links.append((self.link," ".join(self.linkbuf)))
+            self.link=None
     def handle_data(self, data):
         if self.json_script: self.buf.append(data)
-        elif not self.script and not self.style: self.text.append(data)
+        elif not self.script and not self.style:
+            self.text.append(data)
+            if self.heading: self.hbuf.append(data)
+            if self.link: self.linkbuf.append(data)
 
 def norm(s):
     return " ".join(re.findall(r"[a-z0-9]+", str(s).lower()))
@@ -82,90 +109,164 @@ def money(value):
         return n if math.isfinite(n) and n > 0 else None
     except (TypeError, ValueError): return None
 
+def compact(s):
+    return norm(s).replace(" ","")
+
+def url_identity(u):
+    if not isinstance(u,str): return None
+    p=urlsplit(u)
+    return (p.hostname,p.path.rstrip("/")) if p.scheme=="https" and p.hostname else None
+
 def parse_page(html, product):
     parser = ProductParser()
     parser.feed(html)
     text = " ".join(" ".join(parser.text).lower().split())
+    if any(phrase in text for phrase in ("verify you are human","checking your browser before accessing","access denied","please complete the security check","verify you are a human")):
+        return {"stock":"unknown","reason":"Site verification or access restriction","blocked":True}
     if any(phrase in text for phrase in PAUSE):
         return {"stock":"unavailable","reason":"Retailer has paused online orders"}
-    # Only evaluate the target product; never match accessories, unrelated variants or recommendations.
-    target = norm(product["name"])
-    matching = [n for doc in parser.jsonld for n in nodes(doc)
-                if has_type(n, "Product") and norm(n.get("name","")) == target]
-    if not matching:
-        return {"stock":"unknown","reason":"No exact product JSON-LD match"}
-    offers = []
-    for n in matching:
-        offers += as_list(n.get("offers"))
-    if not offers:
-        return {"stock":"unknown","reason":"No structured offers"}
-    positive, negative, uncertain = [], 0, 0
+    targets={compact(product["name"]),*(compact(a) for a in product.get("aliases",[]))}
+    expected=url_identity(product.get("url"))
+    requested_sku=compact(product.get("sku",""))
+    def exact(n):
+        # Exact SKU/name or exact canonical product URL, never fuzzy substring matching.
+        return (compact(n.get("name","")) in targets or
+                (bool(requested_sku) and compact(n.get("sku",""))==requested_sku) or
+                (expected is not None and any(url_identity(n.get(k))==expected for k in ("url","@id"))))
+    matching=[n for doc in parser.jsonld for n in nodes(doc)
+              if (has_type(n,"Product") or has_type(n,"ProductGroup")) and exact(n)]
+    heading_match=any(compact(h) in targets for h in parser.headings)
+    canonical_match=expected is not None and url_identity(parser.canonical)==expected
+    product_identity=bool(matching) or (heading_match and (canonical_match or not parser.canonical))
+    if not product_identity:
+        observed=[str(n.get("name",""))[:90] for doc in parser.jsonld for n in nodes(doc) if has_type(n,"Product")][:3]
+        return {"stock":"unknown","reason":"No exact product identity","diagnostic":observed or parser.headings[:1]}
+    # Page-specific negative signals override contradictory offers. Limit visible text
+    # to what follows the matched product heading, rather than unrelated recommendations.
+    near=""
+    for h in parser.headings:
+        if compact(h) in targets:
+            marker=" ".join(h.lower().split())
+            at=text.find(marker)
+            if at>=0: near=text[at:at+850]; break
+    if ("out of stock, in store and online" in near or "item temporarily unavailable from supplier" in near
+        or "currently unavailable" in near or "inactive product" in near or "in store only" in near):
+        return {"stock":"unavailable","reason":"Product page says not available for online orders"}
+    offers=[]
+    for n in matching: offers+=as_list(n.get("offers"))
+    positive,negative,uncertain=[],0,0
     for offer in offers:
-        avail = str(offer.get("availability","")).rstrip("/").split("/")[-1]
-        if avail in ("OutOfStock","SoldOut","Discontinued","PreOrder","BackOrder","InStoreOnly"):
-            negative += 1
-        elif avail == "InStock" and offer.get("priceCurrency") == "USD" and not has_type(offer,"AggregateOffer"):
-            price = money(offer.get("price"))
+        avail=str(offer.get("availability","")).rstrip("/").split("/")[-1]
+        if avail in ("OutOfStock","SoldOut","Discontinued","PreOrder","BackOrder","InStoreOnly"): negative+=1
+        elif avail=="InStock" and offer.get("priceCurrency")=="USD" and not has_type(offer,"AggregateOffer"):
+            price=money(offer.get("price"))
             if price: positive.append(price)
-            else: uncertain += 1
-        else:
-            uncertain += 1
-    if positive and not uncertain and len(set(positive)) == 1:
+            else: uncertain+=1
+        else: uncertain+=1
+    if positive and not uncertain and len(set(positive))==1:
         return {"stock":"in_stock","price":positive[0],"reason":"Exact product structured USD offer; verify checkout and variant"}
-    if negative == len(offers):
-        return {"stock":"unavailable","reason":"Offers unavailable"}
-    return {"stock":"unknown","reason":"Ambiguous currency, variants, pricing, or availability"}
+    if offers and negative==len(offers):
+        return {"stock":"unavailable","reason":"Structured offers unavailable"}
+    # WooCommerce public form data is only used on first-party product pages whose
+    # identity has been confirmed, and only when all purchasable variants agree on price.
+    if product.get("retailer") in ("Schylling","Toys & Co.") and heading_match:
+        currency=parser.meta.get("product:price:currency") or parser.meta.get("pricecurrency") or parser.meta.get("og:price:currency")
+        if parser.variations and currency=="USD":
+            available=[v for v in parser.variations if isinstance(v,dict) and v.get("is_in_stock") is True and v.get("is_purchasable") is True and v.get("backorders_allowed") is False]
+            prices=[money(v.get("display_price")) for v in available]
+            if available and all(prices) and len(set(prices))==1:
+                return {"stock":"in_stock","price":prices[0],"reason":"Public product variation data; verify exact variant"}
+            if not available and all(isinstance(v,dict) and v.get("is_in_stock") is False for v in parser.variations):
+                return {"stock":"unavailable","reason":"Public variation data indicates out of stock"}
+        # Only use explicit product-specific stock and price/currency metadata.
+        if parser.stock and all(x=="OutOfStock" for x in parser.stock):
+            return {"stock":"unavailable","reason":"Product stock indicator"}
+        price=money(parser.meta.get("product:price:amount") or parser.meta.get("og:price:amount") or parser.meta.get("price"))
+        if (not offers and parser.stock and all(x=="InStock" for x in parser.stock)
+            and currency=="USD" and price):
+            return {"stock":"in_stock","price":price,"reason":"Product stock and USD price metadata; verify checkout"}
+    return {"stock":"unknown","reason":"No unambiguous matching USD online offer"}
 
 class Fetcher:
-    def __init__(self):
-        self.robots = {}
-        self.last = {}
-        self.blocked = set()
-    def get(self, url):
-        parsed = urlsplit(url)
-        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+    def __init__(self, state=None, now=None):
+        self.robots,self.last,self.blocked={}, {}, set()
+        self.state=state if state is not None else {}
+        self.now=now or dt.datetime.now(dt.timezone.utc)
+        self.cooldowns=self.state.setdefault("cooldowns",{})
+    def ready(self,host):
+        return self.cooldowns.get(host,0)<=self.now.timestamp() and host not in self.blocked
+    def backoff(self,host,seconds=43200):
+        self.blocked.add(host)
+        self.cooldowns[host]=max(self.cooldowns.get(host,0),self.now.timestamp()+seconds)
+    def get(self,url):
+        parsed=urlsplit(url)
+        if parsed.scheme!="https" or not parsed.hostname or parsed.username or parsed.password:
             raise ValueError("Only credential-free HTTPS URLs allowed")
-        host = parsed.netloc
-        if host in self.blocked: raise ValueError("Host blocked earlier in this run")
-        spacing = 1.2
+        host=parsed.netloc
+        if not self.ready(host): raise ValueError("Host on cooldown")
+        spacing=2.5
         if host in self.robots and self.robots[host]:
-            rp = self.robots[host]
-            delay = rp.crawl_delay("FlipRadar") or rp.crawl_delay("*") or 0
-            rate = rp.request_rate("FlipRadar") or rp.request_rate("*")
-            spacing = max(spacing, delay, rate.seconds/rate.requests if rate and rate.requests else 0)
-        if spacing > 10: raise ValueError("Host crawl interval exceeds run budget")
-        time.sleep(max(0, spacing - (time.monotonic() - self.last.get(host, 0))))
-        self.last[host] = time.monotonic()
+            rp=self.robots[host]
+            delay=rp.crawl_delay("FlipRadar") or rp.crawl_delay("*") or 0
+            rate=rp.request_rate("FlipRadar") or rp.request_rate("*")
+            spacing=max(spacing,delay,rate.seconds/rate.requests if rate and rate.requests else 0)
+        if spacing>15: raise ValueError("Host crawl interval exceeds run budget")
+        time.sleep(max(0,spacing-(time.monotonic()-self.last.get(host,0))))
+        self.last[host]=time.monotonic()
         try:
-            with OPENER.open(Request(url, headers={"User-Agent":AGENT}), timeout=7) as res:
-                raw = res.read(MAX_BYTES+1)
+            with OPENER.open(Request(url,headers={"User-Agent":AGENT}),timeout=8) as res:
+                raw=res.read(MAX_BYTES+1)
                 if len(raw)>MAX_BYTES: raise ValueError("Response too large")
-                return raw.decode(res.headers.get_content_charset() or "utf-8", "replace")
+                return raw.decode(res.headers.get_content_charset() or "utf-8","replace")
         except HTTPError as e:
-            if e.code in (401,403,429,503): self.blocked.add(host)
+            if e.code in (401,403,429,503):
+                retry=e.headers.get("Retry-After","")
+                seconds=43200
+                if retry.isdigit(): seconds=max(seconds,int(retry))
+                self.backoff(host,seconds)
             raise
-    def check(self, product):
-        url = product["url"]
-        p = urlsplit(url)
-        host = p.netloc
+    def permitted(self,url):
+        p=urlsplit(url);host=p.netloc
+        if not self.ready(host): return False
+        if host not in self.robots:
+            rp=RobotFileParser()
+            try:
+                raw=self.get(f"{p.scheme}://{host}/robots.txt")
+                if "<html" in raw[:400].lower(): raise ValueError("Non-robots response")
+                rp.parse(raw.splitlines())
+                self.robots[host]=rp
+            except Exception:
+                self.robots[host]=None
+                self.backoff(host)
+        rp=self.robots[host]
+        return rp is not None and rp.can_fetch("FlipRadar",url)
+    def check(self,product):
+        url=product["url"];host=urlsplit(url).netloc
+        if not self.ready(host): return {"stock":"unknown","reason":"Retailer access cooldown"}
         try:
-            if host not in self.robots:
-                rp = RobotFileParser()
-                robots_url = f"{p.scheme}://{host}/robots.txt"
-                try:
-                    rp.parse(self.get(robots_url).splitlines())
-                    self.robots[host] = rp
-                except HTTPError as e:
-                    # Conservative: a missing or inaccessible robots policy is not permission.
-                    self.robots[host] = None
-                except Exception:
-                    self.robots[host] = None
-            rp = self.robots[host]
-            if rp is None or not rp.can_fetch("FlipRadar", url):
+            if not self.permitted(url):
                 return {"stock":"unknown","reason":"Robots policy unavailable or path disallowed"}
-            return parse_page(self.get(url), product)
+            result=parse_page(self.get(url),product)
+            if result.pop("blocked",False): self.backoff(host)
+            return result
+        except HTTPError as e:
+            return {"stock":"unknown","reason":f"HTTP {e.code}; no bypass"}
         except Exception as e:
             return {"stock":"unknown","reason":f"Fetch unavailable ({type(e).__name__})"}
+    def discover(self,source,known):
+        if not self.permitted(source["url"]): return []
+        parser=ProductParser()
+        parser.feed(self.get(source["url"]))
+        out={}
+        for href,label in parser.links:
+            url=urljoin(source["url"],href).split("?")[0].split("#")[0]
+            q=urlsplit(url)
+            if q.scheme!="https" or q.netloc!=urlsplit(source["url"]).netloc or not q.path.startswith(source["path_prefix"]): continue
+            if url_identity(url) in known or not any(k in (url+" "+label).lower() for k in source["keywords"]): continue
+            if len(q.path)>200: continue
+            name=" ".join(label.split())[:90] or q.path.strip("/").split("/")[-1].replace("-"," ")
+            out[url]={"name":name,"url":url,"retailer":source["retailer"]}
+        return list(out.values())[:12]
 
 def sold_link(p):
     return "https://www.ebay.com/sch/i.html?" + urlencode({"_nkw":p["search"],"LH_Sold":1,"LH_Complete":1})
@@ -173,7 +274,7 @@ def sold_link(p):
 def sales_for(p, rows, settings, today):
     valid = {}
     for row in rows:
-        if row.get("product_id") != p["id"]: continue
+        if row.get("product_id") != p.get("product_id",p["id"]): continue
         try:
             day = dt.date.fromisoformat(row["sold_date"])
             age = (today-day).days
@@ -186,7 +287,7 @@ def sales_for(p, rows, settings, today):
     return sorted(valid.values())
 
 def economics(p, retail, sales, s):
-    landed = retail*(1+s["purchase_tax"]) + p["inbound"]
+    landed = (retail+p["inbound"])*(1+s["purchase_tax"])
     expense = p["outbound"] + s["packing"] + s["fixed_fee"]
     keep = 1 - s["ebay_fee"]*(1+s["buyer_tax_estimate"]) - s["reserve_rate"]
     target = max(s["min_profit"], s["min_roi"]*landed)
@@ -232,7 +333,8 @@ def discord(title, description, fields=None, color=0xB5E853):
 
 def notify(p, result, kind):
     e=result["economics"]
-    fields=[{"name":"Retail","value":f"${result['price']:.2f}","inline":True},
+    fields=[{"name":"Retailer","value":p.get("retailer","Retailer"),"inline":True},
+            {"name":"Retail","value":f"${result['price']:.2f}","inline":True},
             {"name":"Landed cost estimate","value":f"${e['landed']:.2f}","inline":True},
             {"name":"Recent matching sales","value":str(e["sales_count"]),"inline":True}]
     if kind=="qualified":
@@ -249,51 +351,245 @@ def notify(p, result, kind):
             "Not a verified profitable flip. Check matching sold listings and actual shipping before buying."))
     return discord(title,desc,fields,color)
 
+
+def now_utc():
+    return dt.datetime.now(dt.timezone.utc)
+
+def timestamp(value):
+    try:
+        d=dt.datetime.fromisoformat(str(value).replace("Z","+00:00"))
+        return d.timestamp() if d.tzinfo else None
+    except (ValueError,TypeError): return None
+
+def https_url(value):
+    try:
+        u=urlsplit(value)
+        return u.scheme=="https" and bool(u.hostname) and not u.username and not u.password
+    except (TypeError,ValueError): return False
+
+def read_feed(kind):
+    """Read only an explicitly configured, licensed, public-product-data feed.
+    The optional bearer token goes to its exact endpoint; redirects disabled.
+    Never expose a secret URL, response body or token in logs."""
+    url=os.environ.get("APPROVED_"+kind+"_FEED_URL","")
+    token=os.environ.get("APPROVED_"+kind+"_FEED_TOKEN","")
+    if not url: return [],"not configured"
+    if not https_url(url): return [],"invalid feed endpoint"
+    headers={"User-Agent":AGENT,"Accept":"application/json"}
+    if token: headers["Authorization"]="Bearer "+token
+    try:
+        with OPENER.open(Request(url,headers=headers),timeout=12) as r:
+            raw=r.read(MAX_BYTES+1)
+        if len(raw)>MAX_BYTES: raise ValueError("too large")
+        obj=json.loads(raw)
+        rows=obj.get("items")
+        if not isinstance(rows,list): raise ValueError("invalid schema")
+        return rows[:5000],"available"
+    except Exception as e:
+        return [],"unavailable ("+type(e).__name__+")"
+
+def retail_row(row,product,now,settings):
+    if not isinstance(row,dict) or row.get("listing_id")!=product["id"]: return None
+    if row.get("product_id")!=product.get("product_id",product["id"]): return None
+    if row.get("url")!=product["url"] or row.get("currency")!="USD": return None
+    observed=timestamp(row.get("observed_at"))
+    if observed is None or not (-60 <= now.timestamp()-observed <= settings["stock_fresh_minutes"]*60): return None
+    if row.get("seller_verified") is not True or row.get("ships_to_us") is not True: return None
+    if row.get("stock")=="unavailable":
+        return {"stock":"unavailable","reason":"Approved retail feed reports unavailable","checked_at":observed}
+    price=money(row.get("price"))
+    if row.get("stock")=="in_stock" and price:
+        return {"stock":"in_stock","reason":"Approved retail feed; verify storefront checkout","price":price,"checked_at":observed}
+    return None
+
+def sales_feed_rows(rows):
+    # Feed provider must attest exact comparable sale, single new item
+    # and actual completed price inclusive of buyer-paid shipping.
+    return [r for r in rows if isinstance(r,dict) and r.get("verified") is True and
+            r.get("condition")=="new" and r.get("quantity")==1 and r.get("completed") is True and
+            r.get("currency")=="USD" and r.get("gross_includes_shipping") is True]
+
+def choose_best(results,settings):
+    """Choose the cheapest eligible listing for each exact product across stores."""
+    best={}
+    for r in results:
+        kind=notification_kind(r["stock"],r.get("economics",{}),settings)
+        if not kind: continue
+        pid=r["product_id"];old=best.get(pid)
+        score=(kind!="qualified",r["economics"]["landed"],r["id"])
+        if old is None or score<old[0]: best[pid]=(score,r,kind)
+    return sorted([(r,kind) for _,r,kind in best.values()],
+                  key=lambda pair:(pair[1]!="qualified",-pair[0]["economics"].get("profit",0),
+                                   pair[0]["economics"]["landed"]))
+
+def needs_alert(prev,r,kind,settings):
+    if not prev or prev.get("kind")!=kind: return True
+    old=prev.get("landed")
+    if not isinstance(old,(int,float)) or old<=0: return True
+    return r["economics"]["landed"] <= old*(1-settings["price_drop_realert"])
+
+def research_items(data,now):
+    if not isinstance(data,dict): return []
+    observed=timestamp(data.get("checked_at"))
+    if observed is None or not (-60<=now.timestamp()-observed<=36*3600):return []
+    items=[]
+    raw=data.get("items",[])
+    if not isinstance(raw,list): return []
+    for r in raw[:8]:
+        if not isinstance(r,dict) or not https_url(r.get("url")):continue
+        if not all(isinstance(r.get(k),str) and r[k].strip() for k in ("name","retailer","evidence")):continue
+        name=r["name"][:100].replace("[","").replace("]","")
+        retailer=r["retailer"][:50].replace("[","").replace("]","")
+        note=" ".join(r["evidence"].split())[:160]
+        items.append({"name":name,"retailer":retailer,"url":r["url"],"evidence":note})
+    return items
+
+def health_report(results,config,feed_status,catalog_count,run_url):
+    counts=Counter(r["stock"] for r in results)
+    grouped={}
+    for r in results:
+        g=grouped.setdefault(r["retailer"],Counter());g[r["stock"]]+=1
+    desc=(f"Stock signals: **{counts['in_stock']} in stock**, {counts['unavailable']} unavailable, "
+          f"{counts['unknown']} unknown, {counts['manual']} research-only links.\n"
+          f"Catalog discoveries awaiting review: {catalog_count}. "
+          f"Retail feed: {feed_status[0]}; sold feed: {feed_status[1]}.\n"
+          "Unknown is never treated as stock. Research findings are not purchase recommendations.\n")
+    if run_url: desc+="[View the latest scan]("+run_url+")"
+    fields=[]
+    for retailer,stats in grouped.items():
+        fields.append({"name":retailer,"value":", ".join(f"{n} {status.replace('_',' ')}" for status,n in sorted(stats.items())),"inline":True})
+    return discord("FlipRadar 2.0 • Monitor health",desc,fields[:20],0x4BA3FF)
+
+def report_files(results,now,config,catalog,feed_status):
+    report={"checked_at":now.isoformat(),"products":results,"catalog_candidates":catalog,"feeds":{"retail":feed_status[0],"sales":feed_status[1]}}
+    (ROOT/"report.json").write_text(json.dumps(report,indent=2))
+    lines=["# FlipRadar 2.0 scan",f"Checked: {now.isoformat()} (UTC)", "",
+           f"**Retail feed:** {feed_status[0]} · **Sold feed:** {feed_status[1]}",
+           "", "| Product / retailer | Stock signal | Retail | Net estimate | Notes |","|---|---|---:|---:|---|"]
+    for r in results:
+        # Remove table delimiter from externally supplied diagnostic strings.
+        price=f"${r['price']:.2f}" if "price" in r else "—"
+        e=r.get("economics",{})
+        profit=f"${e['profit']:.2f}" if "profit" in e else "Unverified"
+        reason=str(r["reason"]).replace("|","/")
+        lines.append(f"| [{r['name']}]({r['url']}) · {r['retailer']} | {r['stock']} | {price} | {profit} | {reason} |")
+    lines += ["","### Manual retailer research links"]
+    for r in config.get("manual_categories",[]): lines.append(f"- [{r['retailer']}]({r['url']}) — {r['note']}")
+    lines += ["","### Newly discovered catalog links (unverified; not automatically added)"]
+    for r in catalog[:20]: lines.append(f"- [{r['name'].replace('[','').replace(']','')}]({r['url']}) — {r['retailer']}")
+    if not catalog: lines.append("- None available or discovery not yet successful.")
+    lines.append("\nNo claim of guaranteed stock, resale value or profit. Only completed comparable-sale inputs qualify for profit alerts.")
+    (ROOT/"report.md").write_text("\n".join(lines)+"\n")
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--test-alert",action="store_true")
     ap.add_argument("--dry-run",action="store_true")
+    ap.add_argument("--force-health",action="store_true")
+    ap.add_argument("--force-scan",action="store_true")
     args=ap.parse_args()
     if args.test_alert:
-        if not discord("FlipRadar is connected","Test message only. No real opportunity, no purchase."): return 1
-        print("Discord test delivered."); return 0
-    config=json.loads((ROOT/"config.json").read_text())
-    settings=config["limits"]
+        if not discord("FlipRadar 2.0 is connected","Test message only. No real opportunity or purchase."): return 1
+        print("Discord test delivered.");return 0
+    config=json.loads((ROOT/"config.json").read_text()); settings=config["limits"];products=config["products"]
     with (ROOT/"sales.csv").open(newline="") as f: rows=list(csv.DictReader(f))
-    state_path=ROOT/".flipradar"/"state.json"
-    try: state=json.loads(state_path.read_text())
+    path=ROOT/".flipradar"/"state.json"
+    try: state=json.loads(path.read_text())
     except (OSError,ValueError): state={}
-    now=dt.datetime.now(dt.timezone.utc)
-    fetcher=Fetcher()
-    results=[]
-    for p in config["products"]:
-        r={"id":p["id"],"name":p["name"],"url":p["url"],**fetcher.check(p)}
-        prev=state.get(p["id"],{})
+    if not isinstance(state,dict) or state.get("version")!=2: state={"version":2}
+    scans=state.setdefault("scans",{});sent=state.setdefault("sent",{})
+    now=now_utc(); local=now.astimezone(ZoneInfo("America/Chicago"));day=local.date().isoformat()
+    fetch=Fetcher(state,now)
+    retail,rs=read_feed("RETAIL");sales,ss=read_feed("SALES");rows+=sales_feed_rows(sales)
+    result=[]; lookup={p["id"]:p for p in products}; by_feed={}
+    for row in retail:
+        if isinstance(row,dict) and isinstance(row.get("listing_id"),str):
+            by_feed.setdefault(row["listing_id"],[]).append(row)
+    for p in products:
+        pid=p["id"];base={k:p[k] for k in ("id","product_id","name","retailer","url")}
+        signals=[v for row in by_feed.get(pid,[]) if (v:=retail_row(row,p,now,settings)) is not None]
+        # A contradictory feed is not a positive stock signal.
+        if signals:
+            key={(v["stock"],v.get("price")) for v in signals}
+            signal=max(signals,key=lambda v:v["checked_at"]) if len(key)==1 else {"stock":"unknown","reason":"Conflicting retail feed observations"}
+        elif p["access"]=="page":
+            old=scans.get(pid,{})
+            if args.force_scan or now.timestamp()-old.get("checked_at",0)>=p.get("interval_minutes",30)*60:
+                signal={**fetch.check(p),"checked_at":now.timestamp()}
+                scans[pid]=signal
+            else:
+                signal=dict(old)
+                signal["reason"]="Cached: "+signal.get("reason","Unknown")
+        else:
+            signal={"stock":"manual","reason":"Link only; approved feed required"}
+        r={**base,**signal}
+        observation=r.get("checked_at",0)
+        if r["stock"]=="in_stock" and now.timestamp()-observation>settings["stock_fresh_minutes"]*60:
+            r.update(stock="unknown",reason="Stale availability observation")
+            r.pop("price",None)
         if r["stock"]=="in_stock":
             r["economics"]=economics(p,r["price"],sales_for(p,rows,settings,now.date()),settings)
-        kind=notification_kind(r["stock"],r.get("economics",{}),settings)
-        signature=f"{kind}:{r.get('price')}"
-        if kind and prev.get("signature") != signature:
-            r["alert"]="dry run" if args.dry_run else "sent" if notify(p,r,kind) else "not sent"
-            if r["alert"]=="sent": state[p["id"]]={"signature":signature}
-        elif r["stock"]=="unavailable" or (r["stock"]=="in_stock" and not kind):
-            state.pop(p["id"],None)
-        results.append(r)
-        print(f"{p['name']}: {r['stock']} — {r['reason']}")
-    report={"checked_at":now.isoformat(),"products":results}
-    (ROOT/"report.json").write_text(json.dumps(report,indent=2))
-    lines=["# FlipRadar scan", f"Checked: {now.isoformat()}", "",
-           "| Product | Stock signal | Retail | Net profit estimate | Notes |", "|---|---|---:|---:|---|"]
-    for r in results:
-        price=f"${r['price']:.2f}" if "price" in r else "—"
-        e=r.get("economics", {})
-        profit=f"${e['profit']:.2f}" if "profit" in e else "Unverified"
-        lines.append(f"| [{r['name']}]({r['url']}) | {r['stock']} | {price} | {profit} | {r['reason']} |")
-    lines.append("\nOnly structured stock signals and user-confirmed comparable completed sales are used. Unknown is not in stock.")
-    (ROOT/"report.md").write_text("\n".join(lines)+"\n")
+        print(f"{p['retailer']} | {p['name']}: {r['stock']} — {r['reason']}")
+        if r.get("diagnostic"): print("  observed product names:",json.dumps(r["diagnostic"],ensure_ascii=True)[:300])
+        result.append(r)
+    best=choose_best(result,settings)
+    grouped={}
+    for r in result:
+        if r["stock"]!="manual": grouped.setdefault(r["product_id"],[]).append(r)
+    # Do not reset dedupe on a fetch error; require confirmed unavailable
+    # across monitored sources or a verified price that no longer qualifies.
+    for pid,group in grouped.items():
+        if all(r["stock"]=="unavailable" or (r["stock"]=="in_stock" and not notification_kind("in_stock",r.get("economics",{}),settings)) for r in group):
+            sent.pop(pid,None)
+    delivered=0; errors=0
+    for r,kind in best:
+        pid=r["product_id"]
+        if not needs_alert(sent.get(pid),r,kind,settings):continue
+        if delivered>=settings["max_alerts_per_run"]:break
+        p=lookup[r["id"]]
+        if args.dry_run:continue
+        if notify(p,r,kind):
+            sent[pid]={"kind":kind,"landed":r["economics"]["landed"],"listing_id":r["id"],"at":now.isoformat()}
+            delivered+=1
+        else:
+            errors+=1;break
+    print(f"Opportunity alerts sent: {delivered} (eligible product candidates: {len(best)})")
+    # Catalog discovery: public links only; never fetch a discovered page automatically.
+    if args.force_scan or state.get("catalog_day")!=day:
+        known={url_identity(p["url"]) for p in products}
+        discovered=[]
+        for source in config.get("discovery",[]):
+            try:
+                discovered.extend(fetch.discover(source,known))
+            except Exception as e: print("Catalog unavailable:",source["retailer"],type(e).__name__)
+        unique={x["url"]:x for x in discovered}
+        state["catalog"]=list(unique.values())[:30];state["catalog_day"]=day
+    catalog=state.get("catalog",[])
+    # A daily research file can be populated from authorized web-search
+    # observations. Never infer live availability from research links.
+    try: research=json.loads((ROOT/"research.json").read_text())
+    except (OSError,ValueError):research={}
+    leads=research_items(research,now)
+    digest=hashlib.sha256(json.dumps(leads,sort_keys=True).encode()).hexdigest()
+    if leads and digest!=state.get("research_digest") and not args.dry_run:
+        lines=[f"• [{r['name']}]({r['url']}) — {r['retailer']}\n  {r['evidence']}" for r in leads[:5]]
+        if discord("FlipRadar • Discovery research (not verified stock)",
+                   "Public search leads; verify stock, seller, price and completed eBay sales yourself.\n\n"+"\n".join(lines),color=0xF5B942):
+            state["research_digest"]=digest
+            print("Discord research digest delivered.")
+        else:errors+=1
+    # Send on initial deployment and once daily thereafter. Manual dispatch can
+    # force a fresh status. The cache stores only public product observations.
+    run_url=""
+    if os.environ.get("GITHUB_REPOSITORY") and os.environ.get("GITHUB_RUN_ID"):
+        run_url=f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+    if (args.force_health or not state.get("health_day") or (local.hour>=settings["health_hour_central"] and state.get("health_day")!=day)) and not args.dry_run:
+        if health_report(result,config,(rs,ss),len(catalog),run_url):
+            state["health_day"]=day;print("Discord health report delivered.")
+        else:errors+=1
+    report_files(result,now,config,catalog,(rs,ss))
     if not args.dry_run:
-        state_path.parent.mkdir(exist_ok=True)
-        state_path.write_text(json.dumps(state))
-    return 0
+        path.parent.mkdir(exist_ok=True);path.write_text(json.dumps(state))
+    return 1 if errors else 0
 
 if __name__=="__main__": sys.exit(main())

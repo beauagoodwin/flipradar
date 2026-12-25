@@ -1,0 +1,35 @@
+{
+  "checked_at": "2026-12-25T16:48:02.911688+00:00",
+  "items": [
+    {
+      "name": "RMS Mystery Squishy Dumpling \u2014 Dot Cake Edition",
+      "retailer": "Walmart",
+      "url": "https://www.walmart.com/ip/20661206199?classType=REGULAR",
+      "evidence": "Recent public index shows strong shopper interest. Verify first-party seller, retail price, stock and exact sold comps."
+    },
+    {
+      "name": "Mystery Dumpling Strawberry Edition Set",
+      "retailer": "Five Below",
+      "url": "https://www.fivebelow.com/products/mystery-dumpling-strawberry-edition-set--styles-may-vary--9264043?variant=9264044",
+      "evidence": "Indexed RMS blind-pack listing; retailer notes a five-per-order limit. Verify current price and availability."
+    },
+    {
+      "name": "Squishmallows Chiikawa Character Plush",
+      "retailer": "Five Below",
+      "url": "https://www.fivebelow.com/products/chiikawa-squishmallows-plush-toy-9245090?variant=9245091",
+      "evidence": "Indexed at $6; verify exact character, delivery and sold listings."
+    },
+    {
+      "name": "NeeDoh and squishy dumpling trend",
+      "retailer": "Walmart toy trend report",
+      "url": "https://corporate.walmart.com/news/2026/12/Holiday-Top-Toys",
+      "evidence": "December 7 holiday report highlighted strong interest in collectible squish toys. Trend evidence, not a live stock signal."
+    },
+    {
+      "name": "NeeDoh GumDrop Fidget Toy",
+      "retailer": "Target",
+      "url": "https://www.target.com/p/-/A-1012454167",
+      "evidence": "Indexed price $5.99; verify online shipping, actual availability and retailer terms."
+    }
+  ]
+}

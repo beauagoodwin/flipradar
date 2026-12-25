@@ -2,17 +2,20 @@ name: FlipRadar
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/monitor.yml']
+    paths:
+      - '.github/workflows/monitor.yml'
+      - 'monitor.py'
+      - 'config.json'
+      - 'sales.csv'
+      - 'research.json'
   schedule:
-    - cron: '7,37 * * * *'
+    - cron: '4,14,24,34,44,54 * * * *'
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Scan retailers or send a Discord test'
+        description: 'Scan retailers, send a health report or test Discord'
         type: choice
-        options:
-          - scan
-          - test-alert
+        options: [scan, health, test-alert]
         default: scan
 permissions:
   contents: read
@@ -22,9 +25,11 @@ concurrency:
 jobs:
   monitor:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Run tests
         run: python3 -m unittest discover -s tests -q
       - name: Restore previous notification state
@@ -32,25 +37,31 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .flipradar
-          key: flipradar-state-${{ github.run_id }}
-          restore-keys: flipradar-state-
+          key: flipradar-v2-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: flipradar-v2-state-
       - name: Scan or test notification
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          APPROVED_RETAIL_FEED_URL: ${{ secrets.APPROVED_RETAIL_FEED_URL }}
+          APPROVED_RETAIL_FEED_TOKEN: ${{ secrets.APPROVED_RETAIL_FEED_TOKEN }}
+          APPROVED_SALES_FEED_URL: ${{ secrets.APPROVED_SALES_FEED_URL }}
+          APPROVED_SALES_FEED_TOKEN: ${{ secrets.APPROVED_SALES_FEED_TOKEN }}
           MODE: ${{ inputs.mode }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            python3 monitor.py --test-alert
-          fi
           if [ "$MODE" = "test-alert" ]; then
             python3 monitor.py --test-alert
           else
-            python3 monitor.py
-            cat report.md >> "$GITHUB_STEP_SUMMARY"
+            args=()
+            if [ "$MODE" = "health" ]; then args+=(--force-health); fi
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then args+=(--force-scan); fi
+            status=0
+            python3 monitor.py "${args[@]}" || status=$?
+            if [ -f report.md ]; then cat report.md >> "$GITHUB_STEP_SUMMARY"; fi
+            exit "$status"
           fi
       - name: Save notification state
-        if: inputs.mode != 'test-alert' && success()
+        if: always() && inputs.mode != 'test-alert'
         uses: actions/cache/save@v4
         with:
           path: .flipradar
-          key: flipradar-state-${{ github.run_id }}
+          key: flipradar-v2-state-${{ github.run_id }}-${{ github.run_attempt }}
