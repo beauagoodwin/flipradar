@@ -4,3 +4,7 @@ __pycache__/
 .flipradar/
 report.json
 report.md
+.local-input/
+storage_state.json
+local_research.tmp
+sku_sales.tmp

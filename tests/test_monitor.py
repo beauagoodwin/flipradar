@@ -97,7 +97,7 @@ class DemandFirstTests(unittest.TestCase):
     def item(self, rows=None, **changes):
         return {"product_id":"cube-blue","name":"NeeDoh Nice Cube Blue","retailer":"Five Below",
                 "url":"https://www.fivebelow.com/products/needoh-nice-cube-blue",
-                "retail_price":5,"inbound":0,"outbound":6,"currency":"USD","seller_verified":True,
+                "retail_price":5,"inbound":0,"outbound":6,"currency":"USD","seller_verified":True,"seller_type":"first_party","seller_name":"Five Below",
                 "evidence":"TEST FIXTURE ONLY: listed price","fulfillment_evidence":"TEST FIXTURE ONLY: fee-free local pickup",
                 "sales":self.sales() if rows is None else rows,**changes}
     def get(self,*rows):
@@ -134,7 +134,7 @@ class DemandFirstTests(unittest.TestCase):
         self.assertEqual(self.get(self.item(self.sales(gross=12))),[])
         self.assertEqual(self.get(self.item(url="https://www.target.com/c/toys")),[])
     def test_sorted_dedup_and_proof(self):
-        a=self.item();b=self.item(retail_price=4,url="https://www.target.com/p/-/A-12345",retailer="Target")
+        a=self.item();b=self.item(retail_price=4,url="https://www.target.com/p/-/A-12345",retailer="Target",seller_name="Target")
         lead=self.get(a,b)[0]
         self.assertEqual(lead["retailer"],"Target")
         self.assertEqual(lead["economics"]["sales_count"],10)

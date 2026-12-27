@@ -9,6 +9,12 @@ on:
       - 'config.json'
       - 'sales.csv'
       - 'research.json'
+      - 'local_research.json'
+      - 'local_import.py'
+      - 'sku_monitor.py'
+      - 'watchlist.json'
+      - 'sku_sales.json'
+      - 'tests/test_local_import.py'
   schedule:
     - cron: '4,14,24,34,44,54 * * * *'
   workflow_dispatch:
