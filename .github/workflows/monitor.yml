@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/monitor.yml'
       - 'monitor.py'
+      - 'tests/test_monitor.py'
       - 'config.json'
       - 'sales.csv'
       - 'research.json'
@@ -37,8 +38,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .flipradar
-          key: flipradar-v2-state-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: flipradar-v2-state-
+          key: flipradar-v3-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: flipradar-v3-state-
       - name: Scan or test notification
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
@@ -64,4 +65,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: .flipradar
-          key: flipradar-v2-state-${{ github.run_id }}-${{ github.run_attempt }}
+          key: flipradar-v3-state-${{ github.run_id }}-${{ github.run_attempt }}

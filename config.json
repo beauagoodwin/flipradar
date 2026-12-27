@@ -1,12 +1,12 @@
 {
   "limits": {
-    "budget": 100,
-    "max_unit_cost": 25,
+    "budget": 20,
+    "max_unit_cost": 10,
     "min_profit": 8,
-    "min_roi": 0.5,
-    "min_sales": 5,
-    "sales_days": 7,
-    "max_quantity": 3,
+    "min_roi": 0.8,
+    "min_sales": 10,
+    "sales_days": 60,
+    "max_quantity": 1,
     "purchase_tax": 0.09,
     "buyer_tax_estimate": 0.09,
     "ebay_fee": 0.15,
@@ -14,11 +14,14 @@
     "packing": 0.5,
     "reserve_rate": 0.03,
     "price_haircut": 0.1,
-    "alert_unverified_restock": true,
-    "max_alerts_per_run": 6,
+    "alert_unverified_restock": false,
+    "max_alerts_per_run": 3,
     "price_drop_realert": 0.12,
     "health_hour_central": 9,
-    "stock_fresh_minutes": 40
+    "stock_fresh_minutes": 40,
+    "min_recent_sales": 3,
+    "recent_sales_days": 14,
+    "min_outbound_shipping": 6
   },
   "products": [
     {

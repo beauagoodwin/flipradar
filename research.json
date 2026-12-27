@@ -1,23 +1,5 @@
 {
+  "schema_version": 3,
   "checked_at": "2026-12-26T08:50:00-06:00",
-  "items": [
-    {
-      "name": "Mystery Dumpling Rainbow Confetti Edition",
-      "retailer": "Five Below",
-      "url": "https://www.fivebelow.com/products/mystery-dumpling-rainbow-confetti-edition-set--styles-may-vary--9270886?variant=9270887",
-      "evidence": "Public search listing reviewed December 26 showed $5. Verify current price, stock, shipping and exact completed sales."
-    },
-    {
-      "name": "Mystery Dumpling Garden Pals Edition",
-      "retailer": "Five Below",
-      "url": "https://www.fivebelow.com/products/crazy-fun-mystery-dumpling-garden-pals-edition--styles-may-vary--9274146",
-      "evidence": "Public search listing reviewed December 26 showed $5. Stock and resale demand unverified."
-    },
-    {
-      "name": "Calico Critters Fruity Babies Series",
-      "retailer": "Barnes & Noble",
-      "url": "https://www.barnesandnoble.com/w/calico-critters-cutie-collectibles-fruity-babies-series-epoch-everlasting-play/1147123123",
-      "evidence": "Public search listing reviewed December 26 showed $9.99. Verify exact item, stock, shipping and completed sales."
-    }
-  ]
+  "items": []
 }
