@@ -6,6 +6,18 @@
       "product_id": "__smoke__",
       "query": "nintendo switch oled",
       "run": "52338316380-1"
+    },
+    {
+      "date": "2026-12-28",
+      "product_id": "needoh-nice-cube-candy-swirl",
+      "query": "NeeDoh candy swirl",
+      "run": "52338652492-1"
+    },
+    {
+      "date": "2026-12-28",
+      "product_id": "needoh-nice-cube-glitter-glow-assorted",
+      "query": "NeeDoh glitter glow",
+      "run": "52338652492-1"
     }
   ],
   "schema_version": 1,
