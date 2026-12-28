@@ -22,7 +22,8 @@
     "min_recent_sales": 3,
     "recent_sales_days": 14,
     "min_outbound_shipping": 6,
-    "alert_cooldown_hours": 8
+    "alert_cooldown_hours": 8,
+    "alert_native_restock_cues": true
   },
   "manual_categories": [
     {

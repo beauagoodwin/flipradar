@@ -498,6 +498,10 @@ def direct_retail_url(value):
         if host=="cvs.com":return bool(re.fullmatch(r"/shop/[^/]+-prodid-[0-9]+",path))
         if host=="rainbowresource.com": return bool(re.fullmatch(r"/[0-9]+\.html",path))
         if host=="us.jellycat.com": return bool(re.fullmatch(r"/[a-z0-9]+(?:-[a-z0-9]+){2,}",path))
+        if host=="myblueseven.com":
+            try: watch=json.loads((ROOT/"watchlist.json").read_text())
+            except (OSError,ValueError):return False
+            return any(x.get("native_restock_email") is True and x.get("url")==value and x.get("retailer")=="Blue Seven" for x in watch.get("products",[]))
         # Newly approved Shopify stores may be added only by explicit watchlist config.
         try: watch=json.loads((ROOT/"watchlist.json").read_text())
         except (OSError,ValueError):watch={}
@@ -566,7 +570,7 @@ def health_report(results,config,feed_status,catalog_count,run_url,lead_count=0,
     desc=f"**{n} qualifying opportunities** • {delivered} new alerts\n"+("No purchase recommended from this scan." if not n else "Review ranked alerts before buying.")
     missing=sum(r.get("demand_verified") is False or r["stock"]=="no_demand_data" for r in results)
     fields=[
-        {"name":"📊 Independent stock scan","value":f"Watchlist: **{len(results)}** retailer listings\nSales evidence missing: **{missing}**\nStock signals: {counts['in_stock']} available / {counts['unavailable']} unavailable\nStock unconfirmed: {counts['unknown']+counts['manual']}","inline":False},
+        {"name":"📊 Independent stock scan","value":f"Watchlist: **{len(results)}** retailer listings\nSales evidence missing: **{missing}**\nStock signals: {counts['in_stock']} available / {counts['unavailable']} unavailable\nStock unconfirmed: {counts['unknown']+counts['manual']}\nRetailer email cues (not verified): {sum(bool(r.get('native_restock_notice')) for r in results)}","inline":False},
         {"name":"🔎 What is blocking deals?","value":f"CompSniper: {comp_status}\nExact demand and profit gates remain active. Bundle costs must be verified.","inline":False},
         {"name":"➡️ Next step","value":"[Import reviewed sales](https://github.com/beauagoodwin/flipradar/blob/main/LOCAL_IMPORT.md) • [Bundle guide](https://github.com/beauagoodwin/flipradar/blob/main/BUNDLES.md)"+(f"\n[Full scan details]({run_url})" if run_url else ""),"inline":False}]
     return discord(title,desc,fields,color=0x4BA3FF)
@@ -633,6 +637,7 @@ def main():
     ap.add_argument("--dry-run",action="store_true")
     ap.add_argument("--force-health",action="store_true")
     ap.add_argument("--force-scan",action="store_true")
+    ap.add_argument("--restock-email",action="store_true",help="Accept retailer email metadata; no retailer or sales-network requests")
     args=ap.parse_args()
     if args.test_alert:
         if not discord("FlipRadar 3.0 is connected","Test message only. No real opportunity or purchase."): return 1
@@ -646,6 +651,17 @@ def main():
     if not isinstance(state,dict) or state.get("version")!=3: state={"version":3}
     scans=state.setdefault("scans",{});sent=state.setdefault("sent",{})
     now=now_utc(); local=now.astimezone(ZoneInfo("America/Chicago"));day=local.date().isoformat()
+    from restock_notice import ingest, evaluate, fresh_notice, cached_rows
+    if args.restock_email:
+        try:
+            accepted=ingest(os.environ.get("RESTOCK_NOTICES","[]"),watch,state,now,settings)
+        except (ValueError,TypeError):
+            print("Invalid restock notice payload",file=sys.stderr);return 1
+        count, delivered, errors=evaluate(watch,state,cached_rows(ROOT,now.date()),now,settings,args.dry_run)
+        print(f"Retailer email intake: {accepted} new notices; {count} fresh cues; {delivered} sales-backed check-only messages. No retailer or CompSniper requests.")
+        if not args.dry_run:
+            path.parent.mkdir(exist_ok=True);path.write_text(json.dumps(state))
+        return 1 if errors else 0
     fetch=Fetcher(state,now)
     retail,rs=read_feed("RETAIL");sales,ss=read_feed("SALES");rows+=sales_feed_rows(sales)
     # Public, reviewed sales cache is separate from 36-hour retail price observations.
@@ -677,6 +693,9 @@ def main():
         # Availability is independent of CompSniper, sales history and API quota.
         signal=stock_signal(p,by_feed,sources,state,fetch,now,settings,args.force_scan)
         r={**base,**signal}
+        r["native_restock_notice"]=fresh_notice(p,state,now,settings)
+        if r["native_restock_notice"] and r["stock"]=="manual":
+            r["reason"]="Retailer email reports restock; stock, seller, and checkout cost not verified"
         r["demand_verified"]=demand_passes(comps,settings,now.date())
         r["demand_60d"]=len(comps);r["demand_14d"]=recent_count(comps,settings,now.date())
         observation=r.get("checked_at",0)
@@ -692,6 +711,8 @@ def main():
         print(f"{p['retailer']} | {p['name']}: {r['stock']} — {r['reason']}; comps {r['demand_14d']}/14d, {r['demand_60d']}/60d")
         if r.get("diagnostic"): print("  observed product names:",json.dumps(r["diagnostic"],ensure_ascii=True)[:300])
         result.append(r)
+    notice_count, notice_delivered, notice_errors=evaluate(watch,state,rows,now,settings,args.dry_run)
+    print(f"Retailer email cues: {notice_count} fresh; {notice_delivered} sales-backed check-only messages")
     best=choose_best(result,settings)
     grouped={}
     for r in result:
@@ -701,7 +722,7 @@ def main():
     for pid,group in grouped.items():
         if all(r["stock"]=="unavailable" or (r["stock"]=="in_stock" and not notification_kind("in_stock",r.get("economics",{}),settings)) for r in group):
             sent.pop(pid,None)
-    delivered=0; errors=0
+    delivered=0; errors=notice_errors
     # Catalog discovery: public links only; never fetch a discovered page automatically.
     if args.force_scan or state.get("catalog_day")!=day:
         known={url_identity(p["url"]) for p in products}

@@ -113,3 +113,7 @@ before the API fetch, no queries are issued. Never reset the quota ledger.
   cost/ROI/profit gates. The two workers can independently run without one
   another. The archive is historical, not a substitute for today's stock or
   actual recent sales. An item-only price floor never assumes shipping revenue.
+
+## Retailer-native restock email intake
+
+[Setup and subscription links](RETAILER_RESTOCK_SETUP.md). Optional one-mailbox bridge for exact Target and Blue Seven items; dispatches metadata only. Retailer notifications remain separate from verified stock and pay no CompSniper quota. Clear check-only cues require actual rolling sales and a conservative maximum total checkout cost; normal qualifying alerts remain unchanged.

@@ -5,6 +5,10 @@ on:
     paths:
       - '.github/workflows/monitor.yml'
       - 'monitor.py'
+      - 'restock_notice.py'
+      - 'tests/test_restock_notice.py'
+      - 'tests/test_restock_bridge.js'
+      - 'scripts/retailer_restock_bridge.gs'
       - 'research_worker.py'
       - 'tests/test_research_worker.py'
       - 'bundle_monitor.py'
@@ -28,8 +32,12 @@ on:
       mode:
         description: 'Scan retailers, send a health report or test Discord'
         type: choice
-        options: [scan, health, test-alert]
+        options: [scan, health, test-alert, restock-email]
         default: scan
+      notices:
+        description: "Retailer email metadata JSON (used only by restock-email)"
+        type: string
+        default: "[]"
 permissions:
   contents: read
 concurrency:
@@ -44,7 +52,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Run tests
-        run: python3 -m unittest discover -s tests -q
+        run: |
+          python3 -m unittest discover -s tests -q
+          node tests/test_restock_bridge.js
       - name: Restore previous notification state
         if: inputs.mode != 'test-alert'
         uses: actions/cache/restore@v4
@@ -60,9 +70,12 @@ jobs:
           APPROVED_SALES_FEED_URL: ${{ secrets.APPROVED_SALES_FEED_URL }}
           APPROVED_SALES_FEED_TOKEN: ${{ secrets.APPROVED_SALES_FEED_TOKEN }}
           MODE: ${{ inputs.mode }}
+          RESTOCK_NOTICES: ${{ inputs.notices }}
         run: |
           if [ "$MODE" = "test-alert" ]; then
             python3 monitor.py --test-alert
+          elif [ "$MODE" = "restock-email" ]; then
+            python3 monitor.py --restock-email
           else
             args=()
             if [ "$MODE" = "health" ]; then args+=(--force-health); fi

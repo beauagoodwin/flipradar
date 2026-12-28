@@ -421,14 +421,15 @@
       "inbound": 7,
       "outbound": 6,
       "interval_minutes": 30,
-      "note": "Research link only; no automated retailer access without an approved data source.",
+      "note": "Retailer email opt-in where offered; no automated retailer access.",
       "retailer_id_type": "tcin",
       "retailer_item_id": "1012454167",
       "expected_seller": "Target",
       "first_party_only": true,
       "brand_required": true,
       "first_party_store": false,
-      "variant_scope": "exact model; color assortment only if explicitly matched"
+      "variant_scope": "exact model; color assortment only if explicitly matched",
+      "native_restock_email": true
     },
     {
       "id": "needoh-nice-cube-blue-walmart",
@@ -625,7 +626,9 @@
       "first_party_only": true,
       "brand_required": true,
       "first_party_store": false,
-      "variant_scope": "exact model; color assortment only if explicitly matched"
+      "variant_scope": "exact model; color assortment only if explicitly matched",
+      "native_restock_email": true,
+      "note": "Retailer email opt-in where offered; no automated retailer access."
     },
     {
       "id": "needoh-nice-cube-glow-target",
@@ -646,7 +649,9 @@
       "first_party_only": true,
       "brand_required": true,
       "first_party_store": false,
-      "variant_scope": "exact model; color assortment only if explicitly matched"
+      "variant_scope": "exact model; color assortment only if explicitly matched",
+      "native_restock_email": true,
+      "note": "Retailer email opt-in where offered; no automated retailer access."
     },
     {
       "id": "needoh-candy-swirl-target",
@@ -667,7 +672,9 @@
       "first_party_only": true,
       "brand_required": true,
       "first_party_store": false,
-      "variant_scope": "exact model; color assortment only if explicitly matched"
+      "variant_scope": "exact model; color assortment only if explicitly matched",
+      "native_restock_email": true,
+      "note": "Retailer email opt-in where offered; no automated retailer access."
     },
     {
       "id": "needoh-wow-flake-target",
@@ -688,7 +695,9 @@
       "first_party_only": true,
       "brand_required": true,
       "first_party_store": false,
-      "variant_scope": "exact model; color assortment only if explicitly matched"
+      "variant_scope": "exact model; color assortment only if explicitly matched",
+      "native_restock_email": true,
+      "note": "Retailer email opt-in where offered; no automated retailer access."
     },
     {
       "id": "needoh-glitter-glow-target",
@@ -709,7 +718,9 @@
       "first_party_only": true,
       "brand_required": true,
       "first_party_store": false,
-      "variant_scope": "exact model; color assortment only if explicitly matched"
+      "variant_scope": "exact model; color assortment only if explicitly matched",
+      "native_restock_email": true,
+      "note": "Retailer email opt-in where offered; no automated retailer access."
     },
     {
       "id": "needoh-cloud-pleaser-target",
@@ -730,7 +741,9 @@
       "first_party_only": true,
       "brand_required": true,
       "first_party_store": false,
-      "variant_scope": "exact model; color assortment only if explicitly matched"
+      "variant_scope": "exact model; color assortment only if explicitly matched",
+      "native_restock_email": true,
+      "note": "Retailer email opt-in where offered; no automated retailer access."
     },
     {
       "id": "needoh-nice-cube-cvs",
@@ -815,6 +828,84 @@
       "brand_required": true,
       "first_party_store": false,
       "variant_scope": "exact model; color assortment only if explicitly matched"
+    },
+    {
+      "id": "needoh-nice-cube-candy-swirl-blue-seven",
+      "product_id": "needoh-nice-cube-candy-swirl",
+      "name": "NeeDoh Candy Swirl Nice Cube",
+      "category": "Fidget toys",
+      "url": "https://myblueseven.com/products/needoh-swirl-nice-cube-max-3-per-customer-copy",
+      "retailer": "Blue Seven",
+      "access": "manual",
+      "native_restock_email": true,
+      "search": "NeeDoh Nice Cube Candy Swirl Fidget Toy new",
+      "max_price": 10,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "retailer_id_type": "product_slug",
+      "retailer_item_id": "needoh-swirl-nice-cube-max-3-per-customer-copy",
+      "expected_seller": "Blue Seven",
+      "first_party_only": true,
+      "brand_required": true,
+      "first_party_store": true,
+      "variant_scope": "exact model; no assumed color selection",
+      "reference_price_usd": 8.99,
+      "reference_price_checked": "2026-12-28",
+      "retailer_limit": 3,
+      "note": "Store publishes per-product email opt-in. Re-enroll after each restock; past retail price only, not a current offer."
+    },
+    {
+      "id": "needoh-color-change-cube-blue-seven",
+      "product_id": "needoh-color-change-cube",
+      "name": "NeeDoh Color Changing Cube",
+      "category": "Fidget toys",
+      "url": "https://myblueseven.com/products/needoh-color-changing-cube",
+      "retailer": "Blue Seven",
+      "access": "manual",
+      "native_restock_email": true,
+      "search": "Color Change Cube Needoh new single",
+      "max_price": 10,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "retailer_id_type": "product_slug",
+      "retailer_item_id": "needoh-color-changing-cube",
+      "expected_seller": "Blue Seven",
+      "first_party_only": true,
+      "brand_required": true,
+      "first_party_store": true,
+      "variant_scope": "exact model; no assumed color selection",
+      "reference_price_usd": 7.99,
+      "reference_price_checked": "2026-12-28",
+      "retailer_limit": 3,
+      "note": "Store publishes per-product email opt-in. Re-enroll after each restock; past retail price only, not a current offer."
+    },
+    {
+      "id": "needoh-nice-cube-glow-blue-seven",
+      "product_id": "needoh-nice-cube-glow",
+      "name": "Glow Nice Cube NeeDoh",
+      "category": "Fidget toys",
+      "url": "https://myblueseven.com/products/glow-nice-cube-nee-doh",
+      "retailer": "Blue Seven",
+      "access": "manual",
+      "native_restock_email": true,
+      "search": "NeeDoh Nice Cube Glow Fidget Toy new",
+      "max_price": 10,
+      "inbound": 7,
+      "outbound": 6,
+      "interval_minutes": 30,
+      "retailer_id_type": "product_slug",
+      "retailer_item_id": "glow-nice-cube-nee-doh",
+      "expected_seller": "Blue Seven",
+      "first_party_only": true,
+      "brand_required": true,
+      "first_party_store": true,
+      "variant_scope": "exact model; no assumed color selection",
+      "reference_price_usd": 7.99,
+      "reference_price_checked": "2026-12-28",
+      "retailer_limit": 3,
+      "note": "Store publishes per-product email opt-in. Re-enroll after each restock; past retail price only, not a current offer."
     }
   ],
   "shopify_sources": []
