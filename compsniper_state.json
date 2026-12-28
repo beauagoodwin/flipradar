@@ -1,1 +1,13 @@
-{"schema_version":1,"reservations":[],"history":{},"smoke_done":false}
+{
+  "history": {},
+  "reservations": [
+    {
+      "date": "2026-12-28",
+      "product_id": "__smoke__",
+      "query": "nintendo switch oled",
+      "run": "52338316380-1"
+    }
+  ],
+  "schema_version": 1,
+  "smoke_done": false
+}
