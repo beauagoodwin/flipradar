@@ -27,10 +27,16 @@ class CompTest(unittest.TestCase):
     def test_sale(self):
         self.assertEqual(sale_row(CANDY,item(),TODAY)["gross_usd"],23)
         for changes in [{"listingType":"active"},{"endedAt":"2026-09-01"},{"endedAt":"2026-12-29"},
-                        {"conditionId":3000,"condition":"New"},{"shippingType":"paid"},
+                        {"conditionId":3000,"condition":"New"},{"shippingType":"pickup"},
                         {"soldCurrency":"GBP"},{"bestOfferAccepted":True},{"url":"https://www.ebay.com/sch/i.html"}]:
             self.assertIsNone(sale_row(CANDY,item(**changes),TODAY))
         self.assertEqual(sale_row(CANDY,item(bestOfferAccepted=True,acceptedOfferPriceStatus="found",acceptedOfferPriceCurrency="USD",acceptedOfferPrice="14.00"),TODAY)["gross_usd"],14)
+    def test_paid_shipping_floor(self):
+        r=sale_row(CANDY,item(shippingType="paid",shippingPrice="9.95"),TODAY)
+        self.assertEqual(r["gross_usd"],23)
+        self.assertFalse(r["gross_includes_shipping"])
+        self.assertEqual(r["price_basis"],"item_only_lower_bound")
+        self.assertEqual(r["source"],"compsniper")
     def test_quota(self):
         state={"schema_version":1,"reservations":[],"history":{}}
         watch={"products":[{"product_id":p,"name":p} for p in [REGULAR,CANDY,"needoh-dream-drop","needoh-gumdrop"]]}

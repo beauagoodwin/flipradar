@@ -289,6 +289,12 @@ def ebay_item_id(url):
         return match.group(1) if match else None
     except (ValueError,TypeError): return None
 
+def valid_comp_price(row,allow_floor=False):
+    """Only trusted CompSniper actual paid item prices may be conservative gross floors."""
+    return row.get("gross_includes_shipping") is True or (
+        allow_floor and row.get("gross_includes_shipping") is False and
+        row.get("price_basis")=="item_only_lower_bound" and row.get("source")=="compsniper")
+
 def sales_details(p, rows, settings, today):
     """One actual completed new single-item sale per direct listing ID.
     Manual CSV rows are user-attested; approved/search feed rows are
@@ -304,8 +310,17 @@ def sales_details(p, rows, settings, today):
             if not (0 <= age < settings["sales_days"] and price and sale_id and str(row["sale_id"])==sale_id): continue
             clean={"sale_id":sale_id,"sold_date":day.isoformat(),"gross_usd":price,
                    "source_url":"https://www.ebay.com/itm/"+sale_id}
-            if sale_id in valid and valid[sale_id]!=clean: conflicts.add(sale_id)
-            else: valid[sale_id]=clean
+            if row.get("gross_includes_shipping") is False:
+                if not valid_comp_price(row,allow_floor=True):continue
+                clean["price_basis"]="item_only_lower_bound"
+            if sale_id in valid and valid[sale_id]!=clean:
+                old=valid[sale_id]
+                if old["sold_date"]==clean["sold_date"] and bool(old.get("price_basis"))!=bool(clean.get("price_basis")):
+                    full,floor=(clean,old) if old.get("price_basis") else (old,clean)
+                    if full["gross_usd"]>=floor["gross_usd"]:valid[sale_id]=full
+                    else:conflicts.add(sale_id)
+                else:conflicts.add(sale_id)
+            else:valid[sale_id]=clean
         except (ValueError,KeyError,TypeError): continue
     return sorted((r for k,r in valid.items() if k not in conflicts),key=lambda r:(-dt.date.fromisoformat(r["sold_date"]).toordinal(), r["sale_id"]))
 
@@ -374,11 +389,11 @@ def notify(p,result,kind,rank=1,total=1):
     desc=f"**+${e['profit']:.2f} estimated net profit  •  {e['roi']*100:.0f}% ROI**\n{status}"
     fields=[
         {"name":"🛒 Purchase plan","value":f"[{safe_label(p['retailer'],50)} — ${result['price']:.2f} each]({p['url']})\nBuy **{q}** • Sell as **one listing**\nTotal landed: **${e['landed']:.2f}**","inline":False},
-        {"name":"💰 Resale economics","value":f"Average sold: ${e['avg_sale']:.2f}\nConservative gross: **${e['sale_estimate']:.2f}**\nIncludes buyer-paid shipping; net deducts estimated costs.","inline":False},
+        {"name":"💰 Resale economics","value":f"Average sold: ${e['avg_sale']:.2f}\nConservative resale revenue: **${e['sale_estimate']:.2f}**\nUnknown shipping revenue excluded; net deducts estimated costs.","inline":False},
         {"name":"📊 Verified demand","value":f"**{e['recent_sales']}** sold / 14 days\n**{e['sales_count']}** sold / 60 days","inline":False}]
     evidence=result.get("sales",[])[:4]
     if evidence:
-        fields.append({"name":"🔎 Completed sales • tap to verify","value":"\n".join(f"• [${x['gross_usd']:.2f} — {x['sold_date']}]({x['source_url']})" for x in evidence),"inline":False})
+        fields.append({"name":"🔎 Completed sales • tap to verify","value":"\n".join(f"• [${x['gross_usd']:.2f} — {x['sold_date']}]({x['source_url']})"+(" (item only)" if x.get("price_basis") else "") for x in evidence),"inline":False})
     return discord(title,desc,fields,0xF5B942 if kind=="sales-lead" else 0x9BE759)
 
 def now_utc():
@@ -434,12 +449,12 @@ def retail_row(row,product,now,settings):
         return {"stock":"in_stock","reason":"Approved first-party retail feed; verify storefront checkout","price":price,"checked_at":observed,"inbound":inbound if inbound is not None else product["inbound"]}
     return None
 
-def sales_feed_rows(rows):
+def sales_feed_rows(rows,allow_floor=False):
     # Feed provider must attest exact comparable sale, single new item
     # and actual completed price inclusive of buyer-paid shipping.
     return [r for r in rows if isinstance(r,dict) and r.get("verified") is True and
             r.get("condition")=="new" and type(r.get("quantity")) is int and r.get("quantity")==1 and r.get("completed") is True and
-            r.get("currency")=="USD" and r.get("gross_includes_shipping") is True]
+            r.get("currency")=="USD" and valid_comp_price(r,allow_floor)]
 
 def choose_best(results,settings):
     """Choose the cheapest eligible listing for each exact product across stores."""
@@ -543,10 +558,11 @@ def merge_research_documents(documents,now,settings):
 def health_report(results,config,feed_status,catalog_count,run_url,lead_count=0,direct_count=0,delivered=0,comp_status="not connected"):
     counts=Counter(r["stock"] for r in results)
     n=lead_count+direct_count
-    title="📡 FlipRadar | Daily scan"
+    title="📡 FlipRadar | System status"
     desc=f"**{n} qualifying opportunities** • {delivered} new alerts\n"+("No purchase recommended from this scan." if not n else "Review ranked alerts before buying.")
+    missing=sum(r.get("demand_verified") is False or r["stock"]=="no_demand_data" for r in results)
     fields=[
-        {"name":"📊 Scan results","value":f"Watchlist: **{len(results)}** retailer listings\nSales evidence missing: **{counts['no_demand_data']}**\nStock signals: {counts['in_stock']} available / {counts['unavailable']} unavailable\nStock unconfirmed: {counts['unknown']+counts['manual']}","inline":False},
+        {"name":"📊 Independent stock scan","value":f"Watchlist: **{len(results)}** retailer listings\nSales evidence missing: **{missing}**\nStock signals: {counts['in_stock']} available / {counts['unavailable']} unavailable\nStock unconfirmed: {counts['unknown']+counts['manual']}","inline":False},
         {"name":"🔎 What is blocking deals?","value":f"CompSniper: {comp_status}\nExact demand and profit gates remain active. Bundle costs must be verified.","inline":False},
         {"name":"➡️ Next step","value":"[Import reviewed sales](https://github.com/beauagoodwin/flipradar/blob/main/LOCAL_IMPORT.md) • [Bundle guide](https://github.com/beauagoodwin/flipradar/blob/main/BUNDLES.md)"+(f"\n[Full scan details]({run_url})" if run_url else ""),"inline":False}]
     return discord(title,desc,fields,color=0x4BA3FF)
@@ -580,7 +596,7 @@ def report_files(results,now,config,catalog,feed_status,leads,comp_rows=(),comp_
         prices=sorted(x["gross_usd"] for x in group)
         if q>1 or len(group)>=3:
             state="demand gate passed; verify retailer cost/stock" if demand_passes(group,config["limits"],now.date()) else "insufficient sample"
-            lines.append(f"- {pid} ×{q}: {recent}/14d · {len(group)}/60d · lower-quartile gross ${prices[(len(prices)-1)//4]:.2f} · {state}")
+            lines.append(f"- {pid} ×{q}: {recent}/14d · {len(group)}/60d · lower-quartile revenue floor ${prices[(len(prices)-1)//4]:.2f} · {state}")
     lines += ["","### Manual retailer research links (not alerted)"]
     for r in config.get("manual_categories",[]): lines.append(f"- [{r['retailer']}]({r['url']}) — {r['note']}")
     lines += ["","### Newly discovered catalog links (unverified; not automatically added)"]
@@ -588,6 +604,24 @@ def report_files(results,now,config,catalog,feed_status,leads,comp_rows=(),comp_
     if not catalog: lines.append("- None available or discovery not yet successful.")
     lines.append("\nNo claim of guaranteed stock, resale value or profit. Only completed comparable-sale inputs qualify for profit alerts.")
     (ROOT/"report.md").write_text("\n".join(lines)+"\n")
+
+def stock_signal(p,by_feed,sources,state,fetch,now,settings,force=False):
+    pid=p["id"];scans=state.setdefault("scans",{})
+    signals=[v for row in by_feed.get(pid,[]) if (v:=retail_row(row,p,now,settings)) is not None]
+    if signals:
+        key={(v["stock"],v.get("price"),v.get("inbound")) for v in signals}
+        return max(signals,key=lambda v:v["checked_at"]) if len(key)==1 else {"stock":"unknown","reason":"Conflicting retail feed observations"}
+    if p["access"]=="shopify":
+        return shopify_signal(p,sources,state,now,settings) or {"stock":"unknown","reason":"No fresh authorized exact-variant feed observation"}
+    if p["access"]=="page" and p.get("first_party_store") is True:
+        old=scans.get(pid,{})
+        if force or now.timestamp()-old.get("checked_at",0)>=p.get("interval_minutes",30)*60:
+            signal={**fetch.check(p),"checked_at":now_utc().timestamp()}
+            scans[pid]=signal
+        else:
+            signal=dict(old);signal["reason"]="Cached: "+signal.get("reason","Unknown")
+        return signal
+    return {"stock":"manual","reason":"Link only; approved feed required"}
 
 def main():
     ap=argparse.ArgumentParser()
@@ -622,7 +656,7 @@ def main():
         data=json.loads((ROOT/"compsniper_sales.json").read_text(encoding="utf-8"))
         if data.get("schema_version")==1:
             comp_rows=merge_cache([],data["items"],now.date())
-            rows+=sales_feed_rows(comp_rows)
+            rows+=sales_feed_rows(comp_rows,allow_floor=True)
             if data.get("checked_at"):
                 comp_status=f"{len(comp_rows)} matched completed listings cached (rolling 60d)"
                 if not comp_rows: comp_status="connected; no strict matches cached yet"
@@ -636,34 +670,22 @@ def main():
     for p in products:
         pid=p["id"];base={k:p[k] for k in ("id","product_id","name","retailer","url")}
         comps=sales_details(p,rows,settings,now.date())
-        signals=[v for row in by_feed.get(pid,[]) if (v:=retail_row(row,p,now,settings)) is not None]
-        # A contradictory feed is not a positive stock signal.
-        if not demand_passes(comps,settings,now.date()):
-            signal={"stock":"no_demand_data","reason":f"Demand gate: {len(comps)}/{settings['min_sales']} completed in 60 days, {recent_count(comps,settings,now.date())}/{settings['min_recent_sales']} in 14 days; stock not checked"}
-        elif signals:
-            key={(v["stock"],v.get("price"),v.get("inbound")) for v in signals}
-            signal=max(signals,key=lambda v:v["checked_at"]) if len(key)==1 else {"stock":"unknown","reason":"Conflicting retail feed observations"}
-        elif p["access"]=="shopify":
-            signal=shopify_signal(p,sources,state,now,settings) or {"stock":"unknown","reason":"No fresh authorized exact-variant feed observation"}
-        elif p["access"]=="page" and p.get("first_party_store") is True:
-            old=scans.get(pid,{})
-            if args.force_scan or now.timestamp()-old.get("checked_at",0)>=p.get("interval_minutes",30)*60:
-                signal={**fetch.check(p),"checked_at":now.timestamp()}
-                scans[pid]=signal
-            else:
-                signal=dict(old)
-                signal["reason"]="Cached: "+signal.get("reason","Unknown")
-        else:
-            signal={"stock":"manual","reason":"Link only; approved feed required"}
+        # Availability is independent of CompSniper, sales history and API quota.
+        signal=stock_signal(p,by_feed,sources,state,fetch,now,settings,args.force_scan)
         r={**base,**signal}
+        r["demand_verified"]=demand_passes(comps,settings,now.date())
+        r["demand_60d"]=len(comps);r["demand_14d"]=recent_count(comps,settings,now.date())
         observation=r.get("checked_at",0)
         if r["stock"]=="in_stock" and now.timestamp()-observation>settings["stock_fresh_minutes"]*60:
             r.update(stock="unknown",reason="Stale availability observation")
             r.pop("price",None)
         if r["stock"]=="in_stock":
             r["sales"]=comps
-            r["economics"]=economics({**p,"inbound":r.get("inbound",p["inbound"])},r["price"],[x["gross_usd"] for x in comps],settings,recent_count(comps,settings,now.date()))
-        print(f"{p['retailer']} | {p['name']}: {r['stock']} — {r['reason']}")
+            r["economics"]=economics({**p,"inbound":r.get("inbound",p["inbound"])},r["price"],[x["gross_usd"] for x in comps],settings,r["demand_14d"])
+        hint={k:r[k] for k in ("stock","checked_at","price") if k in r}
+        if r["stock"]=="in_stock":hint["estimated_landed"]=r["economics"]["landed"]
+        state.setdefault("research_stock",{})[pid]=hint
+        print(f"{p['retailer']} | {p['name']}: {r['stock']} — {r['reason']}; comps {r['demand_14d']}/14d, {r['demand_60d']}/60d")
         if r.get("diagnostic"): print("  observed product names:",json.dumps(r["diagnostic"],ensure_ascii=True)[:300])
         result.append(r)
     best=choose_best(result,settings)
@@ -721,7 +743,7 @@ def main():
         if ready(r["product_id"]) and needs_alert(sent.get(r["product_id"]),r,kind,settings):
             ranked.append((r,kind,lookup[r["id"]],sent))
     for r in leads:
-        if r["product_id"] in live_ids:continue
+        if not settings.get("alert_unverified_restock",False) or r["product_id"] in live_ids:continue
         if ready(r["product_id"]) and needs_alert(research_sent.get(r["product_id"]),r,"sales-lead",settings):
             ranked.append((r,"sales-lead",r,research_sent))
     ranked.sort(key=lambda x:(-x[0]["economics"]["profit"],-x[0]["economics"]["recent_sales"],-x[0]["economics"]["sales_count"],x[0]["economics"]["landed"]))
@@ -734,6 +756,7 @@ def main():
         if len(selected)>=settings["max_alerts_per_run"]:break
     for i,(r,kind,p,ledger) in enumerate(selected,1):
         if args.dry_run:continue
+        if i>1:time.sleep(1)
         if notify(p,r,kind,i,len(selected)):
             ledger[r["product_id"]]={"kind":kind,"landed":r["economics"]["landed"],"listing_id":r["id"],"at":now.isoformat()}
             last_alert[r["product_id"].split("--bundle-")[0]]=now.timestamp()
@@ -747,9 +770,9 @@ def main():
     run_url=""
     if os.environ.get("GITHUB_REPOSITORY") and os.environ.get("GITHUB_RUN_ID"):
         run_url=f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-    if (args.force_health or state.get("health_layout")!=6 or not state.get("health_day") or (local.hour>=settings["health_hour_central"] and state.get("health_day")!=day)) and not args.dry_run:
-        if health_report(result,config,(rs,ss),len(catalog),run_url,len([r for r in leads if r["product_id"] not in live_ids]),len(best),delivered,comp_status):
-            state["health_day"]=day;state["health_layout"]=6;print("Discord health report delivered.")
+    if (args.force_health or state.get("health_layout")!=7 or now.timestamp()-state.get("health_at",0)>=4*3600) and not args.dry_run:
+        if health_report(result,config,(rs,ss),len(catalog),run_url,len([r for r in leads if r["product_id"] not in live_ids]) if settings.get("alert_unverified_restock",False) else 0,len(best),delivered,comp_status):
+            state["health_day"]=day;state["health_at"]=now.timestamp();state["health_layout"]=7;print("Discord health report delivered.")
         else:errors+=1
     report_files(result,now,config,catalog,(rs,ss),leads,comp_rows,comp_status)
     if not args.dry_run:

@@ -24,7 +24,7 @@ def bundle_leads(data, watch, now, settings):
         for x in row["sales"]:
             if not isinstance(x,dict):continue
             if x.get("product_id")!=pid or type(x.get("quantity")) is not int or x["quantity"]!=q:continue
-            if not all(x.get(k) is True for k in ("verified","exact_match","completed","gross_includes_shipping","sealed")):continue
+            if not all(x.get(k) is True for k in ("verified","exact_match","completed","sealed")) or not m.valid_comp_price(x,allow_floor=True):continue
             if x.get("condition")!="new" or x.get("currency")!="USD":continue
             rows.append({**x,"product_id":key})
         comps=m.sales_details({"id":key,"product_id":key},rows,settings,now.date())

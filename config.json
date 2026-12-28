@@ -15,7 +15,7 @@
     "reserve_rate": 0.03,
     "price_haircut": 0.1,
     "alert_unverified_restock": false,
-    "max_alerts_per_run": 3,
+    "max_alerts_per_run": 25,
     "price_drop_realert": 0.12,
     "health_hour_central": 9,
     "stock_fresh_minutes": 40,

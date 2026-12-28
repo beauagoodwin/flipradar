@@ -10,7 +10,7 @@ No software spending, no automated purchasing. FlipRadar screens for potential a
 - Maximum $10 estimated landed cost per item, $8 minimum estimated net profit, 80% minimum ROI. $20 hypothetical test budget and one unit. These filters do not enforce cumulative spending, and the monitor never purchases anything.
 - Opportunities sorted by estimated net profit, then recent completed sales, then total completed sales. Unknown demand, stock or seller is never represented as confirmed.
 - **FLIP CANDIDATE** is a qualifying live/authorized stock signal plus comparable sold data. **SALES-BACKED LEAD — STOCK UNVERIFIED** is a verified comparable-sales match and indexed price with documented fulfillment cost; manually verify current checkout/availability. Both include a direct retail link, sales counts and up to four direct eBay completed-sale links (more in the run summary). Raw discovery, low-profit and insufficient-demand results do not produce opportunity alerts.
-- Daily health report summarizes skipped sources and feed status. The workflow is scheduled every 10 minutes, but product page checks are at least 30 minutes apart, only for products that pass the demand gate. Restricted sources are not scraped. Catalog links are report-only. GitHub scheduling can be delayed.
+- Status reports are sent about every four hours and show stock coverage separately from completed-sale evidence. The workflow requests a 10-minute schedule; authorized product pages are checked at intervals of at least 30 minutes, regardless of sales evidence or API availability. Restricted sources are not scraped. Catalog links are report-only. GitHub scheduling can be delayed.
 
 ## Economics
 
@@ -18,7 +18,7 @@ Estimated landed cost = (retailer price + inbound shipping) × 1.09. Estimated r
 
 ## Data and access
 
-There are 37 locked NeeDoh retailer entries in watchlist.json (25 model/variant groups); 18 direct shop listings at Schylling and Toys & Co. are eligible for conservative, permission-dependent page checks, respecting robots and blocks. The other listings are manual/authorized-feed only; no automated scraping of restricted stores. Direct checks are skipped unless sufficient completed-sale evidence is present. The existing Discord webhook remains a GitHub Actions secret. No actual sold feed is bundled or configured. A public product page is not by itself permission to automate commercial data collection.
+There are 37 locked NeeDoh retailer entries in watchlist.json (25 model/variant groups); 18 direct shop listings at Schylling and Toys & Co. are eligible for conservative, permission-dependent page checks, respecting robots and blocks. The other listings are manual/authorized-feed only; no automated scraping of restricted stores. Direct checks are independent of the sales gate; a verified profitable deal still requires enough actual comparable sales. The existing Discord webhook remains a GitHub Actions secret. No actual sold feed is bundled or configured. A public product page is not by itself permission to automate commercial data collection.
 
 ### Free, verified manual sales input
 
@@ -61,7 +61,7 @@ The separate **CompSniper sold research** Actions workflow runs daily at 13:17 U
 run manually. It reads the repository secret `COMPSNIPER_API_KEY`; never put
 credentials in JSON, code, browser scripts, commits or logs. On its first
 successful run it tests Nintendo Switch OLED and prints only the median and
-sample size. Subsequent runs rotate exact watchlist model searches. A durable
+sample size. Subsequent runs prioritize never-searched model groups; regular Nice Cube and Dream Drop color variants share searches but are classified separately. A stock observation may prioritize a group, but is never required. A durable
 reservation is committed before searches begin: at most three searches per
 UTC day, 90 in any 31-day period, and the worker stops when fewer than 11 free
 monthly requests remain. It also checks the account's Basic plan and remaining
@@ -70,22 +70,46 @@ The initial smoke test consumes one search; reruns obey the same ledger.
 
 Each search retrieves at most 240 completed listings and locally filters
 model, variant, quantity, condition, date, currency, exact item ID and actual
-paid price. Pending accepted Best Offers, uncertain shipping, multi-variant
-choices, ambiguous packs and nonmatching titles are excluded. Only explicit
-free-shipping sales enter the current gross-price sample; this is intentionally
-conservative. Automated title matching is not authentication of physical
+paid price. Pending accepted Best Offers, multi-variant choices, ambiguous packs, nonmatching titles and pickup-only sold listings are excluded. The actual item price is a conservative lower bound when buyer-paid shipping is uncertain: shipping revenue is omitted and full outbound postage still deducted. Accepted offers must have a confirmed accepted price. Automated title matching is not authentication of physical
 products. A single listing ID is counted once. Bundle records require an
 explicit quantity 2–6 and sealed/unopened package wording. Known ambiguous
 factory multipacks are excluded from bundle matching. No sole reliance on
 aggregate search totals. Completed transactions are a sampled lower bound.
 
 `compsniper_sales.json` stores only matched public sale facts; no raw response,
-buyer or seller account details, or secrets. The regular stock scanner reuses
-these records for 60-day/14-day demand, without spending API quota. Data from
+buyer or seller account details, or secrets. The regular stock scanner reuses these records for 60-day/14-day demand, without spending API quota. Data from
 different sources is deduplicated, and bundle sales cannot count as singles.
 The normal scanner can also combine these comps with freshly reviewed
-retailer/bundle cost observations. A bundle with demand but without verified
-quantity-specific fulfillment cost appears in the run summary, not as a buy
-alert. The existing strict profit/ROI and seller gates remain unchanged.
+retailer/bundle cost observations. Bundles and singles with demand but without verified live availability/cost appear in the run summary, not as buy alerts. Discord opportunity alerts are only for current in-stock qualifying signals by default. The existing strict profit/ROI and seller gates remain unchanged.
 The workflow needs permission to commit quota reservations; if a push fails
 before the API fetch, no queries are issued. Never reset the quota ledger.
+
+
+### Independent workers and reusable research archive
+
+- **Stock worker** (`monitor.py`): authorized, exact-SKU stock/price observations
+  continue when the CompSniper key, quota, API, or cache is unavailable. It can
+  report an in-stock observation with inadequate demand evidence, but the deal
+  gate never promotes it without the existing volume, cost, ROI and profit tests.
+  Restricted retailers remain manual/authorized-feed only; robots and cooldowns
+  are respected. GitHub cron is best-effort and does not guarantee ten minutes.
+- **Sales worker** (`compsniper_worker.py`): the separate daily workflow
+  optionally reads the stock worker's latest cached low-cost availability hints.
+  It does not depend on them. It archives the public listing ID, title, date,
+  item/accepted price, currency, shipping and condition facts for up to 180 days
+  in `compsniper_archive.json`. Full API responses, account/seller data, and
+  credentials are not saved. Unmatched records can be reclassified locally when
+  matching rules improve, without another paid/quota-consuming search.
+- **Adaptive refresh**: never-searched groups first; high demonstrated demand
+  means refresh after 14 days, moderate samples after 30 days, weak/empty
+  results after 45 days. Repeated failed/reserved-only attempts wait at least
+  three days. Established archives are refreshed from the prior search date
+  minus a three-day overlap (limited to the recent 60-day window). Re-sampled
+  IDs are deduplicated. Prior dates never count as new sales. The original
+  initial API calls did not retain nonmatching rows; only previously validated
+  records can be preserved from those calls.
+- **Decision/Discord**: current stock + conservative net estimate based on
+  distinct exact comparable sales (10/60 days and 3/14 days), plus configured
+  cost/ROI/profit gates. The two workers can independently run without one
+  another. The archive is historical, not a substitute for today's stock or
+  actual recent sales. An item-only price floor never assumes shipping revenue.

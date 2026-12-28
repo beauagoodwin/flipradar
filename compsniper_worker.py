@@ -1,7 +1,7 @@
 """Quota-capped sold-comps research using the authorized CompSniper API.
 
-Only minimal matched public sale facts are persisted. No credentials or raw API
-responses are logged or saved. The retailer monitor never calls this API.
+A compact public transaction archive retains both matched and rejected sale facts.
+No credentials, account data or full raw API responses are logged or saved. The retailer monitor never calls this API.
 """
 import argparse
 import datetime as dt
@@ -15,10 +15,14 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from research_worker import merge_cache
+from comps_archive import (GROUP_QUERIES, group_members, as_day, empty_archive, ensure_archive,
+                           prune_archive, add_response, archive_rows, archived_ids, group_metrics, classify_group,
+                           refresh_days, stock_priority)
 
 ROOT = Path(__file__).resolve().parent
 STATE = ROOT / "compsniper_state.json"
 SALES = ROOT / "compsniper_sales.json"
+ARCHIVE = ROOT / "compsniper_archive.json"
 BASE = "https://api.compsniper.com"
 DAILY = 3
 ROLLING = 90
@@ -59,7 +63,7 @@ QUERIES = {
     "needoh-fuzz-ball-assorted": "NeeDoh fuzz ball",
 }
 GENERIC = set(("schylling needoh nee doh authentic original genuine new brand nib bnib sealed "
-               "unopened factory retail packaging package box in stress relief sensory fidget toy "
+               "unopened factory retail packaging package box in nip stress relief sensory fidget toy "
                "toys squishy squeeze squish squishable super soft solid viral tiktok hot rare htf "
                "hard to find trending christmas holiday seasonal limited edition collectible "
                "an a the for kids adult adults adhd autism anxiety and of by with free shipping "
@@ -152,7 +156,9 @@ def classify(pid, title):
     # A plus sign can indicate an extra product; reject (not needed for same-SKU bundles).
     if "+" in title or "/" in title:
         return None
+    title = re.sub(r"100\s*%", "", title)
     t = normalize(title)
+    t = re.sub(r"\bstress ball\b", "stress relief", t)
     if not re.search(r"\b(?:nee\s?doh|schylling)\b", t) or BAD.search(t):
         return None
     q_matches = list(Q_RE.finditer(t))
@@ -196,17 +202,15 @@ def sale_row(pid, item, today):
         return None
     if (item.get("conditionId") is not None and str(item["conditionId"]) != "1000") or (item.get("conditionId") is None and str(item.get("condition","")).lower() != "new"):
         return None
-    # To maintain actual gross, accept only known free-shipping rows.
-    # Listed paid shipping may not be what the individual buyer actually paid.
-    if item.get("shippingType") != "free":
+    # Item price is actual and can safely bound gross even if shipping paid is unknown.
+    # Ignore shipping revenue, and keep deducting full outbound postage in economics.
+    if item.get("shippingType") == "pickup":
         return None
     ship = item.get("shippingPrice")
-    if ship is not None:
-        try:
-            if isinstance(ship, bool) or float(ship) != 0:
-                return None
-        except (TypeError, ValueError):
-            return None
+    exact_gross = item.get("shippingType") == "free" and ship is None
+    if item.get("shippingType") == "free" and ship is not None:
+        try: exact_gross = not isinstance(ship,bool) and float(ship)==0
+        except (TypeError,ValueError): exact_gross=False
     if item.get("bestOfferAccepted") is True:
         if item.get("acceptedOfferPriceStatus") != "found" or item.get("acceptedOfferPriceCurrency") != "USD":
             return None
@@ -228,44 +232,63 @@ def sale_row(pid, item, today):
     return {"product_id": pid, "sale_id": sid, "sold_date": day.isoformat(),
             "gross_usd": round(gross, 2), "source_url": "https://www.ebay.com/itm/" + sid,
             "condition":"new","quantity":q,"completed":True,"verified":True,
-            "exact_match":True,"gross_includes_shipping":True,"currency":"USD",
+            "exact_match":True,"gross_includes_shipping":exact_gross,"currency":"USD",
+            "price_basis":"gross" if exact_gross else "item_only_lower_bound","source":"compsniper",
             "sealed": q > 1}
 
-def reserve(state, watch, today, run, smoke=False):
+def reclassify(cache, archive, watch, today):
+    """A learned classifier can reuse saved evidence without paying for a search."""
+    groups=group_members(watch,MODELS)
+    known_ids=archived_ids(archive)
+    legacy=[x for x in cache.get("items",[]) if x.get("sale_id") not in known_ids]
+    return merge_cache(legacy,archive_rows(archive,groups,today,sale_row),today)
+
+def reserve(state, watch, today, run, smoke=False, archive=None, cache=None, hints=None):
     stamp = today.isoformat()
     if state.get("schema_version") != 1 or not isinstance(state.get("reservations"), list) or not isinstance(state.get("history"), dict):
         raise APIError("Quota ledger missing or invalid; no searches")
+    archive=archive if archive is not None else empty_archive()
+    cache=cache if cache is not None else {"items":[]}
+    hints=hints or {}
     entries=[]
     for r in state["reservations"]:
         d=dt.date.fromisoformat(r["date"])
         if d>today or not isinstance(r["product_id"],str):
             raise APIError("Invalid quota history")
-        if (today-d).days < 31:
-            entries.append(r)
+        if (today-d).days < 31:entries.append(r)
     state["reservations"]=entries
     remaining=max(0,min(DAILY - sum(r["date"]==stamp for r in entries),ROLLING-len(entries)))
-    if remaining == 0:
-        return []
-    if any(r.get("run")==run for r in entries):
-        return []
-    tasks=[]
+    if remaining == 0 or any(r.get("run")==run for r in entries):return []
     if smoke and not state.get("smoke_done"):
-        tasks.append({"product_id":"__smoke__","query":"nintendo switch oled"})
-    groups={p["product_id"]:p for p in watch["products"] if p["product_id"] in MODELS}
-    priority={pid:i for i,pid in enumerate(MODELS)}
-    eligible=sorted(groups, key=lambda pid:(state["history"].get(pid,"0001-01-01"),priority[pid]))
-    for pid in eligible:
-        if len(tasks)>=remaining: break
-        if state["history"].get(pid)==stamp: continue
-        if any(r["date"]==stamp and r["product_id"]==pid for r in entries): continue
-        p=groups[pid]
-        query=QUERIES.get(pid, re.sub(r"\s*\(.*\)|\s+Fidget Toys?$|\s+Toy$","",p["name"],flags=re.I))
-        tasks.append({"product_id":pid,"query":query})
-    # Initial authentication day deliberately uses only the requested smoke query.
-    if tasks and tasks[0]["product_id"]=="__smoke__":
-        tasks=tasks[:1]
-    for t in tasks:
-        entries.append({**t,"date":stamp,"run":run})
+        tasks=[{"product_id":"__smoke__","query":"nintendo switch oled"}]
+    else:
+        tasks=[]
+        known={p["product_id"]:p for p in watch["products"] if p["product_id"] in MODELS}
+        groups=group_members(watch,MODELS)
+        priority={pid:i for i,pid in enumerate(MODELS)}
+        queued=[]
+        for gid,members in groups.items():
+            last=as_day(state["history"].get(gid))
+            if last is not None and last>today:raise APIError("Invalid research history date")
+            # Failed/reserved-only searches may retry after three days; avoid a daily loop.
+            if any(r["product_id"]==gid and (today-dt.date.fromisoformat(r["date"])).days<3 for r in entries):continue
+            metrics=[]
+            if last is not None:
+                # Evaluate demand at the previous snapshot, not today's depleted recent window.
+                metrics=group_metrics(merge_cache([x for x in cache.get("items",[]) if x.get("product_id") in members and x.get("sale_id") not in archive["groups"].get(gid,{})],classify_group(archive["groups"].get(gid,{}),members,last,sale_row),last),members,last)
+                if (today-last).days<refresh_days(metrics):continue
+            fallback=known.get(gid,known[members[0]])
+            query=GROUP_QUERIES.get(gid,QUERIES.get(gid,re.sub(r"\s*\(.*\)|\s+Fidget Toys?$|\s+Toy$","",fallback["name"],flags=re.I)))
+            # An established archive permits incremental searches with a three-day overlap.
+            # Legacy searches without a saved result archive require a fresh 60-day baseline.
+            since=today-dt.timedelta(days=59)
+            if last is not None and gid in archive["groups"]:
+                since=max(since,last-dt.timedelta(days=3))
+            score=(last is not None, gid not in hints, refresh_days(metrics), hints.get(gid,1000),
+                   last or dt.date.min,min(priority[p] for p in members))
+            queued.append((score,{"product_id":gid,"query":query,"members":members,"sold_after":since.isoformat()}))
+        tasks=[t for _,t in sorted(queued,key=lambda x:x[0])[:remaining]]
+    for t in tasks:entries.append({**t,"date":stamp,"run":run})
     return tasks
 
 def search(key, task, today):
@@ -275,7 +298,7 @@ def search(key, task, today):
             "sortOrder":"endedRecently","relevance":"true" if smoke else "false"}
     if not smoke:
         params.update(exactMatch="true",itemCondition="new",bestOfferPrice="true",
-                      soldAfter=(today-dt.timedelta(days=59)).isoformat())
+                      soldAfter=task.get("sold_after",(today-dt.timedelta(days=59)).isoformat()))
     return request("/v1/scrape", key, params)
 
 def main():
@@ -285,64 +308,66 @@ def main():
     args=ap.parse_args()
     today=dt.datetime.now(dt.timezone.utc).date()
     run=os.environ.get("GITHUB_RUN_ID","")+"-"+os.environ.get("GITHUB_RUN_ATTEMPT","")
-    if not re.fullmatch(r"[0-9]+-[0-9]+",run):
-        raise APIError("Run only in the quota-controlled GitHub workflow")
+    if not re.fullmatch(r"[0-9]+-[0-9]+",run):raise APIError("Run only in the quota-controlled GitHub workflow")
     state=read_json(STATE)
+    watch=read_json(ROOT/"watchlist.json")
+    archive=ensure_archive(read_json(ARCHIVE))
+    cache=read_json(SALES)
     if args.phase=="reserve":
-        tasks=reserve(state,read_json(ROOT/"watchlist.json"),today,run,args.smoke)
-        if tasks:
-            write_json(STATE,state)
-        print(f"Reserved {len(tasks)} search slot(s)")
+        try: stock=read_json(ROOT/".flipradar"/"state.json")
+        except (OSError,ValueError):stock={}
+        tasks=reserve(state,watch,today,run,args.smoke,archive,cache,stock_priority(watch,stock,dt.datetime.now(dt.timezone.utc)))
+        if tasks:write_json(STATE,state)
+        print(f"Reserved {len(tasks)} search slot(s); recent product groups are skipped")
+        return
+    tasks=[r for r in state["reservations"] if r.get("run")==run and r.get("date")==today.isoformat()]
+    if len(tasks)>DAILY:raise APIError("Quota reservation invalid; stopped")
+    prune_archive(archive,today)
+    rows=reclassify(cache,archive,watch,today)
+    def persist(force=False):
+        nonlocal cache
+        if force or rows!=cache.get("items"):
+            cache={"schema_version":1,"checked_at":dt.datetime.now(dt.timezone.utc).isoformat(),"items":rows}
+            write_json(SALES,cache)
+        if archive!=read_json(ARCHIVE):write_json(ARCHIVE,archive)
+    persist()
+    if not tasks:
+        print(f"No research due; reused {len(rows)} matched sales locally without API access.")
         return
     key=os.environ.get("COMPSNIPER_API_KEY","").strip()
-    if not key:
-        raise APIError("GitHub secret COMPSNIPER_API_KEY not configured")
-    tasks=[r for r in state["reservations"] if r.get("run")==run and r.get("date")==today.isoformat()]
-    if not tasks:
-        print("No search slots reserved; skipped")
-        return
-    if len(tasks)>DAILY:
-        raise APIError("Quota reservation invalid; stopped")
-    cache=read_json(SALES)
+    if not key:raise APIError("GitHub secret COMPSNIPER_API_KEY not configured")
     data,headers=request("/v1/account/usage",key)
     limit=allowance(data,headers)
     if limit==0:
-        print("Free allowance reserve reached; no search made")
+        print("Free allowance reserve reached; cached data remains available")
         return
-    rows=cache["items"]
+    groups=group_members(watch,MODELS)
     for task in tasks[:limit]:
         pid=task["product_id"]
         data,headers=search(key,task,today)
-        if not isinstance(data.get("items"),list):
-            raise APIError("Missing item results")
+        if not isinstance(data.get("items"),list):raise APIError("Missing item results")
         if pid=="__smoke__":
-            summary=data.get("summary") or {}
-            median=price(summary.get("median"))
-            count=uint(summary.get("count"))
-            if median is None or count is None:
-                raise APIError("Smoke search returned no usable median/sample")
+            summary=data.get("summary") or {}; median=price(summary.get("median")); count=uint(summary.get("count"))
+            if median is None or count is None:raise APIError("Smoke search returned no usable median/sample")
             print(f"Nintendo Switch OLED median: ${median:.2f}; sample size: {count}")
             state["smoke_done"]=True
         else:
-            incoming=[] if data.get("matchQuality")=="similar" else [
-                r for item in data["items"] if (r:=sale_row(pid,item,today)) is not None]
-            rows=merge_cache(rows,incoming,today)
+            saved=add_response(archive,pid,data,today)
+            rows=reclassify(cache,archive,watch,today)
             state["history"][pid]=today.isoformat()
-            print(f"{pid}: {len(data['items'])} returned; {len(incoming)} strict matched sale rows")
-        # Persist minimal results, never the raw response.
-        cache={"schema_version":1,"checked_at":dt.datetime.now(dt.timezone.utc).isoformat(),"items":rows}
-        write_json(SALES,cache)
+            metrics=group_metrics(rows,groups[pid],today)
+            state.setdefault("observations",{})[pid]={"date":today.isoformat(),"returned":len(data["items"]),
+                "archived":len(archive["groups"][pid]),"matches":metrics,"refresh_days":refresh_days(metrics),
+                "may_be_truncated":bool(data.get("hasNextPage"))}
+            print(f"{pid}: {len(data['items'])} returned; {saved} reusable listing facts; refresh after {refresh_days(metrics)} days")
+        persist(force=True)
         write_json(STATE,state)
         remaining=uint(headers.get("X-Usage-Remaining"))
-        if remaining is None or remaining<=10:
-            break
-    print(f"Rolling cache: {len(rows)} distinct matched sale listings.")
-    for pid in sorted({r["product_id"] for r in rows}):
-        for q in range(1,7):
-            matches=[r for r in rows if r["product_id"]==pid and r["quantity"]==q]
-            recent=sum((today-dt.date.fromisoformat(r["sold_date"])).days<14 for r in matches)
-            if matches:
-                print(f"{pid} x{q}: {recent} sold/14d; {len(matches)} sold/60d")
+        if remaining is None or remaining<=10:break
+    print(f"Rolling cache: {len(rows)} distinct matched sale listings; archive: {len(archived_ids(archive))} public listing IDs.")
+    for gid,members in groups.items():
+        for sample in group_metrics(rows,members,today):
+            print(f"{sample['product_id']} x{sample['quantity']}: {sample['sales_14d']} sold/14d; {sample['sales_60d']} sold/60d")
 
 if __name__=="__main__":
     try:
