@@ -50,14 +50,14 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(len(leads),1)
         with patch("monitor.discord",return_value=True) as call:
             notify(leads[0],leads[0],"sales-lead")
-            self.assertIn("Walmart — $5.00",call.call_args.args[1])
+            self.assertIn("Walmart — $5.00",call.call_args.args[2][0]["value"])
             self.assertIn("ROI",call.call_args.args[1])
-            self.assertIn("Avg actual gross sold",call.call_args.args[1])
-            self.assertEqual(call.call_args.args[2][0]["value"].count("https://www.ebay.com/itm/"),4)
+            self.assertIn("Average sold",call.call_args.args[2][1]["value"])
+            self.assertEqual(call.call_args.args[2][3]["value"].count("https://www.ebay.com/itm/"),4)
         with patch("monitor.discord",return_value=True) as call:
             health_report([{"stock":"no_demand_data","retailer":"Walmart"}],{},("not configured","not configured"),0,"")
-            self.assertIn("No qualifying deals",call.call_args.args[0])
-            self.assertIn("lack enough verified completed sales",call.call_args.args[1])
+            self.assertIn("0 qualifying opportunities",call.call_args.args[1])
+            self.assertIn("Sales evidence missing: **1**",call.call_args.args[2][0]["value"])
     def test_no_filler_and_brand(self):
         self.assertTrue(brand_ok("Schylling NeeDoh Nice Cube"))
         self.assertTrue(brand_ok("Nee Doh Nice Cube Assorted Colors"))
