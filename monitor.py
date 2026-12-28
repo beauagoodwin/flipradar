@@ -87,6 +87,10 @@ class ProductParser(HTMLParser):
 def norm(s):
     return " ".join(re.findall(r"[a-z0-9]+", str(s).lower()))
 
+def merchant_identity(value):
+    # Ampersand and its spelled-out equivalent express the same exact name.
+    return compact(str(value).replace("&"," and "))
+
 def nodes(obj):
     if isinstance(obj, list):
         for child in obj: yield from nodes(child)
@@ -162,8 +166,8 @@ def parse_page(html, product):
         if product.get("first_party_only") and offer.get("seller"):
             sell=offer["seller"]
             name=sell.get("name","") if isinstance(sell,dict) else str(sell)
-            if norm(name)!=norm(product.get("expected_seller","")):
-                return {"stock":"unknown","reason":"Offer seller does not match first-party store"}
+            if not name or merchant_identity(name)!=merchant_identity(product.get("expected_seller","")):
+                return {"stock":"unknown","reason":"Offer seller does not match first-party store","diagnostic":[safe_label(name,80)]}
         avail=str(offer.get("availability","")).rstrip("/").split("/")[-1]
         if avail in ("OutOfStock","SoldOut","Discontinued","PreOrder","BackOrder","InStoreOnly"): negative+=1
         elif avail=="InStock" and offer.get("priceCurrency")=="USD" and not has_type(offer,"AggregateOffer"):

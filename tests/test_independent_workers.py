@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock
 from comps_archive import empty_archive, add_response, archive_rows, group_members, group_metrics, refresh_days, prune_archive
 from compsniper_worker import MODELS, reserve, sale_row, reclassify
-from monitor import stock_signal, economics, notification_kind, sales_feed_rows, sales_details
+from monitor import stock_signal, economics, notification_kind, sales_feed_rows, sales_details, merchant_identity, parse_page
 from research_worker import merge_cache
 from test_compsniper_worker import item, CANDY, REGULAR, TODAY
 D=dt.timedelta
@@ -17,6 +17,12 @@ def state(history=None):
 def watch(*pids):
     return {"products":[{"product_id":p,"name":p} for p in pids]}
 class WorkerIndependence(unittest.TestCase):
+    def test_verified_store_alias_and_out_of_stock_heading(self):
+        self.assertEqual(merchant_identity("Toys & Co."),merchant_identity("Toys and Co."))
+        self.assertNotEqual(merchant_identity("Toys & Co."),merchant_identity("Third Party"))
+        p=next(x for x in WATCH["products"] if x["id"]=="needoh-nice-cube-toys-and-co")
+        html="<h1>Nice Cube NeeDoh</h1><p>Out of stock, in store and online.</p>"
+        self.assertEqual(parse_page(html,p)["stock"],"unavailable")
     def test_stock_without_any_sales_or_api(self):
         now=dt.datetime.now(dt.timezone.utc)
         p=next(x for x in WATCH["products"] if x["access"]=="page")

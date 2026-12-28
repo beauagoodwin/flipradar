@@ -330,7 +330,8 @@
       "first_party_only": true,
       "brand_required": true,
       "first_party_store": true,
-      "variant_scope": "exact model; color assortment only if explicitly matched"
+      "variant_scope": "exact model; color assortment only if explicitly matched",
+      "sku": "SCTSNCBND"
     },
     {
       "id": "needoh-groovy-glob-toys-and-co",
@@ -354,7 +355,8 @@
       "first_party_only": true,
       "brand_required": true,
       "first_party_store": true,
-      "variant_scope": "exact model; color assortment only if explicitly matched"
+      "variant_scope": "exact model; color assortment only if explicitly matched",
+      "sku": "SCND"
     },
     {
       "id": "needoh-hot-shot-teenie-toys-and-co",
@@ -378,7 +380,8 @@
       "first_party_only": true,
       "brand_required": true,
       "first_party_store": true,
-      "variant_scope": "exact model; color assortment only if explicitly matched"
+      "variant_scope": "exact model; color assortment only if explicitly matched",
+      "sku": "SCHSTND"
     },
     {
       "id": "needoh-color-change-cube-toys-and-co",
@@ -402,7 +405,8 @@
       "first_party_only": true,
       "brand_required": true,
       "first_party_store": true,
-      "variant_scope": "exact model; color assortment only if explicitly matched"
+      "variant_scope": "exact model; color assortment only if explicitly matched",
+      "sku": "SCCCBND"
     },
     {
       "id": "needoh-gumdrop-target",
