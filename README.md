@@ -53,3 +53,39 @@ Python 3.10+ (standard library only): `python3 -m unittest discover -s tests -v`
 Shopify watcher: configure only storefronts that expressly permit automated commercial catalog access. No approved Shopify source is currently configured. A source requires enabled, permission_confirmed, first_party_verified true, permission_ref (authorization evidence), retailer, currency USD, and exact HTTPS /products.json URL. It respects robots, blocks and a 30-minute interval. New variants are report-only until exact IDs/variant ID are locked, first-party storefront confirmed and actual completed-sale evidence qualifies. For a known Shopify product use access "shopify", exact numeric retailer_item_id and variant_id and exact /products/handle?variant=ID URL. Do not assume a public endpoint is automation permission.
 
 [Local zero-cost sales intake guide](LOCAL_IMPORT.md). It imports user-reviewed public-shareable CSV/TSV, prefilters cost, maintains a rolling 60-day SKU cache, and publishes a separate research file so the daily task cannot overwrite it. GitHub Actions revalidates all signals. No account cookies, browser scraping or private endpoint replay.
+
+## CompSniper: automated sold research (free Basic plan only)
+
+The separate **CompSniper sold research** Actions workflow runs daily at 13:17 UTC
+(7:17 AM Central Standard Time / 8:17 AM Central Daylight Time), and may also be
+run manually. It reads the repository secret `COMPSNIPER_API_KEY`; never put
+credentials in JSON, code, browser scripts, commits or logs. On its first
+successful run it tests Nintendo Switch OLED and prints only the median and
+sample size. Subsequent runs rotate exact watchlist model searches. A durable
+reservation is committed before searches begin: at most three searches per
+UTC day, 90 in any 31-day period, and the worker stops when fewer than 11 free
+monthly requests remain. It also checks the account's Basic plan and remaining
+allowance before searching. No paid plan or credit purchase is configured.
+The initial smoke test consumes one search; reruns obey the same ledger.
+
+Each search retrieves at most 240 completed listings and locally filters
+model, variant, quantity, condition, date, currency, exact item ID and actual
+paid price. Pending accepted Best Offers, uncertain shipping, multi-variant
+choices, ambiguous packs and nonmatching titles are excluded. Only explicit
+free-shipping sales enter the current gross-price sample; this is intentionally
+conservative. Automated title matching is not authentication of physical
+products. A single listing ID is counted once. Bundle records require an
+explicit quantity 2–6 and sealed/unopened package wording. Known ambiguous
+factory multipacks are excluded from bundle matching. No sole reliance on
+aggregate search totals. Completed transactions are a sampled lower bound.
+
+`compsniper_sales.json` stores only matched public sale facts; no raw response,
+buyer or seller account details, or secrets. The regular stock scanner reuses
+these records for 60-day/14-day demand, without spending API quota. Data from
+different sources is deduplicated, and bundle sales cannot count as singles.
+The normal scanner can also combine these comps with freshly reviewed
+retailer/bundle cost observations. A bundle with demand but without verified
+quantity-specific fulfillment cost appears in the run summary, not as a buy
+alert. The existing strict profit/ROI and seller gates remain unchanged.
+The workflow needs permission to commit quota reservations; if a push fails
+before the API fetch, no queries are issued. Never reset the quota ledger.

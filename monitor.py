@@ -540,18 +540,18 @@ def merge_research_documents(documents,now,settings):
                 best[r["product_id"]]=r
     return sorted(best.values(),key=lambda r:(-r["economics"]["profit"],-r["economics"]["recent_sales"],-r["economics"]["sales_count"],r["economics"]["landed"]))
 
-def health_report(results,config,feed_status,catalog_count,run_url,lead_count=0,direct_count=0,delivered=0):
+def health_report(results,config,feed_status,catalog_count,run_url,lead_count=0,direct_count=0,delivered=0,comp_status="not connected"):
     counts=Counter(r["stock"] for r in results)
     n=lead_count+direct_count
     title="📡 FlipRadar | Daily scan"
     desc=f"**{n} qualifying opportunities** • {delivered} new alerts\n"+("No purchase recommended from this scan." if not n else "Review ranked alerts before buying.")
     fields=[
         {"name":"📊 Scan results","value":f"Watchlist: **{len(results)}** retailer listings\nSales evidence missing: **{counts['no_demand_data']}**\nStock signals: {counts['in_stock']} available / {counts['unavailable']} unavailable\nStock unconfirmed: {counts['unknown']+counts['manual']}","inline":False},
-        {"name":"🔎 What is blocking deals?","value":("No connected sold-data feed. Reviewed imports are required." if feed_status[1]!="available" else "Sold-data feed connected; exact matches still must pass demand and profit gates.")+"\nBundle evidence must match quantity and SKU.","inline":False},
+        {"name":"🔎 What is blocking deals?","value":f"CompSniper: {comp_status}\nExact demand and profit gates remain active. Bundle costs must be verified.","inline":False},
         {"name":"➡️ Next step","value":"[Import reviewed sales](https://github.com/beauagoodwin/flipradar/blob/main/LOCAL_IMPORT.md) • [Bundle guide](https://github.com/beauagoodwin/flipradar/blob/main/BUNDLES.md)"+(f"\n[Full scan details]({run_url})" if run_url else ""),"inline":False}]
     return discord(title,desc,fields,color=0x4BA3FF)
 
-def report_files(results,now,config,catalog,feed_status,leads):
+def report_files(results,now,config,catalog,feed_status,leads,comp_rows=(),comp_status="not connected"):
     report={"checked_at":now.isoformat(),"products":results,"catalog_candidates":catalog,"qualified_research_leads":leads,"feeds":{"retail":feed_status[0],"sales":feed_status[1]}}
     (ROOT/"report.json").write_text(json.dumps(report,indent=2))
     lines=["# FlipRadar 4.0 scan",f"Checked: {now.isoformat()} (UTC)", "",
@@ -571,6 +571,16 @@ def report_files(results,now,config,catalog,feed_status,leads):
     lines += ["","### Completed-sale evidence (direct links)"]
     for item in list(leads)+[r for r in results if r.get("economics",{}).get("profitable")]:
         lines.append(f"- {item['name']}: "+ " · ".join(f"[{x['sold_date']} ${x['gross_usd']:.2f}]({x['source_url']})" for x in item.get("sales",[])[:20]))
+    lines += ["", "### CompSniper research (not buy alerts)", comp_status]
+    groups={}
+    for x in comp_rows:
+        groups.setdefault((x["product_id"],x["quantity"]),[]).append(x)
+    for (pid,q), group in sorted(groups.items(),key=lambda kv:(-len(kv[1]),kv[0])):
+        recent=recent_count(group,config["limits"],now.date())
+        prices=sorted(x["gross_usd"] for x in group)
+        if q>1 or len(group)>=3:
+            state="demand gate passed; verify retailer cost/stock" if demand_passes(group,config["limits"],now.date()) else "insufficient sample"
+            lines.append(f"- {pid} ×{q}: {recent}/14d · {len(group)}/60d · lower-quartile gross ${prices[(len(prices)-1)//4]:.2f} · {state}")
     lines += ["","### Manual retailer research links (not alerted)"]
     for r in config.get("manual_categories",[]): lines.append(f"- [{r['retailer']}]({r['url']}) — {r['note']}")
     lines += ["","### Newly discovered catalog links (unverified; not automatically added)"]
@@ -605,6 +615,18 @@ def main():
         local_sales=json.loads((ROOT/"sku_sales.json").read_text(encoding="utf-8"))
         rows+=sales_feed_rows(local_sales.get("items",[]))
     except (OSError,ValueError,AttributeError):pass
+    # CompSniper is fetched only by the separately quota-controlled daily workflow.
+    from research_worker import merge_cache
+    comp_rows=[]; comp_status="waiting for first successful sales refresh"
+    try:
+        data=json.loads((ROOT/"compsniper_sales.json").read_text(encoding="utf-8"))
+        if data.get("schema_version")==1:
+            comp_rows=merge_cache([],data["items"],now.date())
+            rows+=sales_feed_rows(comp_rows)
+            if data.get("checked_at"):
+                comp_status=f"{len(comp_rows)} matched completed listings cached (rolling 60d)"
+                if not comp_rows: comp_status="connected; no strict matches cached yet"
+    except (OSError,ValueError,AttributeError,KeyError,TypeError): pass
     sources=watch.get("shopify_sources",[])
     drops=poll_shopify(sources,fetch,state,now)
     result=[]; lookup={p["id"]:p for p in products}; by_feed={}
@@ -669,12 +691,22 @@ def main():
     # source with another. Both use precisely the same demand and profit gate.
     documents=[]
     for filename in ("research.json","local_research.json"):
-        try:documents.append(json.loads((ROOT/filename).read_text(encoding="utf-8")))
-        except (OSError,ValueError):pass
+        try:
+            doc=json.loads((ROOT/filename).read_text(encoding="utf-8"))
+            for item in doc.get("items",[]):
+                if isinstance(item,dict) and isinstance(item.get("sales"),list):
+                    item["sales"] += [x for x in comp_rows if x["product_id"]==item.get("product_id") and x["quantity"]==1]
+            documents.append(doc)
+        except (OSError,ValueError,TypeError,AttributeError):pass
     leads=[r for r in merge_research_documents(documents,now,settings) if locked_matches(r,watch)]
     from bundle_monitor import bundle_leads
     try:
         bundle_data=json.loads((ROOT/"bundle_research.json").read_text(encoding="utf-8"))
+        for item in bundle_data.get("items",[]):
+            if not isinstance(item,dict) or not isinstance(item.get("sales"),list):continue
+            p=lookup.get(item.get("listing_id"))
+            if p:
+                item["sales"] += [x for x in comp_rows if x["product_id"]==p["product_id"] and x["quantity"]==item.get("quantity")]
         leads.extend(bundle_leads(bundle_data,watch,now,settings))
     except (OSError,ValueError,TypeError):pass
     print(f"Sales-backed research candidates: {len(leads)} (10 sales/60d, 3/14d, cost and profit filters)")
@@ -715,11 +747,11 @@ def main():
     run_url=""
     if os.environ.get("GITHUB_REPOSITORY") and os.environ.get("GITHUB_RUN_ID"):
         run_url=f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-    if (args.force_health or state.get("health_layout")!=5 or not state.get("health_day") or (local.hour>=settings["health_hour_central"] and state.get("health_day")!=day)) and not args.dry_run:
-        if health_report(result,config,(rs,ss),len(catalog),run_url,len([r for r in leads if r["product_id"] not in live_ids]),len(best),delivered):
-            state["health_day"]=day;state["health_layout"]=5;print("Discord health report delivered.")
+    if (args.force_health or state.get("health_layout")!=6 or not state.get("health_day") or (local.hour>=settings["health_hour_central"] and state.get("health_day")!=day)) and not args.dry_run:
+        if health_report(result,config,(rs,ss),len(catalog),run_url,len([r for r in leads if r["product_id"] not in live_ids]),len(best),delivered,comp_status):
+            state["health_day"]=day;state["health_layout"]=6;print("Discord health report delivered.")
         else:errors+=1
-    report_files(result,now,config,catalog,(rs,ss),leads)
+    report_files(result,now,config,catalog,(rs,ss),leads,comp_rows,comp_status)
     if not args.dry_run:
         path.parent.mkdir(exist_ok=True);path.write_text(json.dumps(state))
     return 1 if errors else 0

@@ -1,0 +1,49 @@
+name: CompSniper sold research
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/compsniper.yml'
+      - 'compsniper_worker.py'
+  schedule:
+    - cron: '17 13 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: flipradar-sold-research
+  cancel-in-progress: false
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Run offline tests
+        run: python3 -m unittest discover -s tests -q
+      - name: Persist quota reservation BEFORE any search
+        run: |
+          git config user.name "FlipRadar research"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 compsniper_worker.py reserve --smoke
+          git add compsniper_state.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Reserve sold research quota"
+            git push origin HEAD:main
+          fi
+      - name: Fetch sold evidence using reserved quota
+        env:
+          COMPSNIPER_API_KEY: ${{ secrets.COMPSNIPER_API_KEY }}
+        run: |
+          set -o pipefail
+          python3 compsniper_worker.py fetch | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Publish matched sale facts and history
+        if: always()
+        run: |
+          git add compsniper_state.json compsniper_sales.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh verified sold research"
+            git push origin HEAD:main
+          fi
