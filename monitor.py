@@ -368,27 +368,17 @@ def safe_label(value,limit=100):
 
 def notify(p,result,kind,rank=1,total=1):
     e=result["economics"]
-    evidence=result.get("sales",[])
-    net=f"+${e['profit']:.2f}"
-    roi=f"{e['roi']*100:.0f}%"
-    prefix=f"#{rank} of {total} • " if total>1 else ""
-    title=prefix+safe_label(p["name"])+" — "+net+" est. profit"
-    status="CHECK STOCK • Sales-backed price lead" if kind=="sales-lead" else "STOCK SIGNAL • Sales-backed candidate"
-    desc=(f"**{net} net  |  {roi} ROI**\n"
-          f"[{safe_label(p['retailer'],50)} — ${result['price']:.2f}/unit]({p['url']}) · **${e['landed']:.2f} landed**\n"
-          f"Buy {result.get('quantity',1)} unit(s); sell as one listing.\n"
-          f"{status}\n"
-          f"**{e['sales_count']}** sold / 60d · **{e['recent_sales']}** sold / 14d\n"
-          f"Avg actual gross sold ${e['avg_sale']:.2f} · conservative resale estimate ${e['sale_estimate']:.2f}\n"
-          "Check exact variant, available quantity and checkout total before buying.")
-    fields=[]
-    # Direct sold-item links, not generic search results. Wrap into two compact rows.
+    q=result.get("quantity",1)
+    title=f"#{rank} | "+safe_label(p["name"])
+    status="CHECK STOCK — price lead, not confirmed available" if kind=="sales-lead" else "STOCK SIGNAL — confirm checkout"
+    desc=f"**+${e['profit']:.2f} estimated net profit  •  {e['roi']*100:.0f}% ROI**\n{status}"
+    fields=[
+        {"name":"🛒 Purchase plan","value":f"[{safe_label(p['retailer'],50)} — ${result['price']:.2f} each]({p['url']})\nBuy **{q}** • Sell as **one listing**\nTotal landed: **${e['landed']:.2f}**","inline":False},
+        {"name":"💰 Resale economics","value":f"Average sold: ${e['avg_sale']:.2f}\nConservative gross: **${e['sale_estimate']:.2f}**\nIncludes buyer-paid shipping; net deducts estimated costs.","inline":False},
+        {"name":"📊 Verified demand","value":f"**{e['recent_sales']}** sold / 14 days\n**{e['sales_count']}** sold / 60 days","inline":False}]
+    evidence=result.get("sales",[])[:4]
     if evidence:
-        for offset in range(0,min(4,len(evidence)),4):
-            block=evidence[offset:offset+4]
-            fields.append({"name":("Verified sold comps (actual gross price · date)" if offset==0 else "More completed sales"),
-                           "value":" | ".join(f"[${r['gross_usd']:.2f} · {r['sold_date'][5:]}]({r['source_url']})" for r in block),
-                           "inline":False})
+        fields.append({"name":"🔎 Completed sales • tap to verify","value":"\n".join(f"• [${x['gross_usd']:.2f} — {x['sold_date']}]({x['source_url']})" for x in evidence),"inline":False})
     return discord(title,desc,fields,0xF5B942 if kind=="sales-lead" else 0x9BE759)
 
 def now_utc():
@@ -553,18 +543,13 @@ def merge_research_documents(documents,now,settings):
 def health_report(results,config,feed_status,catalog_count,run_url,lead_count=0,direct_count=0,delivered=0):
     counts=Counter(r["stock"] for r in results)
     n=lead_count+direct_count
-    title="FlipRadar • "+("No qualifying deals" if n==0 else f"{n} qualifying deal(s)")
-    desc=(f"**{delivered} new alert(s)** · {n} sales-backed match(es)\n"
-          f"**{counts['no_demand_data']} of {len(results)} watchlist listings** lack enough verified completed sales. "
-          "These are skipped, not marked out of stock.\n")
-    if counts["unavailable"] or counts["unknown"] or counts["in_stock"]:
-        desc+=f"Stock results: {counts['in_stock']} available · {counts['unavailable']} unavailable · {counts['unknown']} unconfirmed.\n"
-    if feed_status[1]!="available":
-        desc+="**Sold-data feed:** not connected or unavailable. Reviewed imports and qualifying public research can still unlock opportunities.\n"
-    desc+="\n**How to use FlipRadar**\n1. Profit alerts are ranked highest estimated net profit first.\n2. Tap the retailer price to check checkout and availability. Tap sold prices to verify the comps.\n3. No deal alert means the evidence or economics did not pass; do not treat it as a buy signal."
-    if run_url:desc+="\n[Scan details]("+run_url+")"
-    desc+=" · [Free local sales import guide](https://github.com/beauagoodwin/flipradar/blob/main/LOCAL_IMPORT.md)"
-    return discord(title,desc,color=0x4BA3FF)
+    title="📡 FlipRadar | Daily scan"
+    desc=f"**{n} qualifying opportunities** • {delivered} new alerts\n"+("No purchase recommended from this scan." if not n else "Review ranked alerts before buying.")
+    fields=[
+        {"name":"📊 Scan results","value":f"Watchlist: **{len(results)}** retailer listings\nSales evidence missing: **{counts['no_demand_data']}**\nStock signals: {counts['in_stock']} available / {counts['unavailable']} unavailable\nStock unconfirmed: {counts['unknown']+counts['manual']}","inline":False},
+        {"name":"🔎 What is blocking deals?","value":("No connected sold-data feed. Reviewed imports are required." if feed_status[1]!="available" else "Sold-data feed connected; exact matches still must pass demand and profit gates.")+"\nBundle evidence must match quantity and SKU.","inline":False},
+        {"name":"➡️ Next step","value":"[Import reviewed sales](https://github.com/beauagoodwin/flipradar/blob/main/LOCAL_IMPORT.md) • [Bundle guide](https://github.com/beauagoodwin/flipradar/blob/main/BUNDLES.md)"+(f"\n[Full scan details]({run_url})" if run_url else ""),"inline":False}]
+    return discord(title,desc,fields,color=0x4BA3FF)
 
 def report_files(results,now,config,catalog,feed_status,leads):
     report={"checked_at":now.isoformat(),"products":results,"catalog_candidates":catalog,"qualified_research_leads":leads,"feeds":{"retail":feed_status[0],"sales":feed_status[1]}}
@@ -697,7 +682,7 @@ def main():
     ranked=[]
     last_alert=state.setdefault("last_alert",{})
     def ready(pid):
-        prev=last_alert.get(pid,0)
+        prev=last_alert.get(pid.split("--bundle-")[0],0)
         return cooldown_ready(prev,now,settings)
     live_ids={r["product_id"] for r,_ in best}
     for r,kind in best:
@@ -708,12 +693,18 @@ def main():
         if ready(r["product_id"]) and needs_alert(research_sent.get(r["product_id"]),r,"sales-lead",settings):
             ranked.append((r,"sales-lead",r,research_sent))
     ranked.sort(key=lambda x:(-x[0]["economics"]["profit"],-x[0]["economics"]["recent_sales"],-x[0]["economics"]["sales_count"],x[0]["economics"]["landed"]))
-    selected=ranked[:settings["max_alerts_per_run"]]
+    selected=[]
+    selected_skus=set()
+    for candidate in ranked:
+        sku=candidate[0]["product_id"].split("--bundle-")[0]
+        if sku in selected_skus:continue
+        selected_skus.add(sku);selected.append(candidate)
+        if len(selected)>=settings["max_alerts_per_run"]:break
     for i,(r,kind,p,ledger) in enumerate(selected,1):
         if args.dry_run:continue
         if notify(p,r,kind,i,len(selected)):
             ledger[r["product_id"]]={"kind":kind,"landed":r["economics"]["landed"],"listing_id":r["id"],"at":now.isoformat()}
-            last_alert[r["product_id"]]=now.timestamp()
+            last_alert[r["product_id"].split("--bundle-")[0]]=now.timestamp()
             delivered+=1
         else:
             errors+=1
@@ -724,9 +715,9 @@ def main():
     run_url=""
     if os.environ.get("GITHUB_REPOSITORY") and os.environ.get("GITHUB_RUN_ID"):
         run_url=f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-    if (args.force_health or state.get("health_layout")!=4 or not state.get("health_day") or (local.hour>=settings["health_hour_central"] and state.get("health_day")!=day)) and not args.dry_run:
+    if (args.force_health or state.get("health_layout")!=5 or not state.get("health_day") or (local.hour>=settings["health_hour_central"] and state.get("health_day")!=day)) and not args.dry_run:
         if health_report(result,config,(rs,ss),len(catalog),run_url,len([r for r in leads if r["product_id"] not in live_ids]),len(best),delivered):
-            state["health_day"]=day;state["health_layout"]=4;print("Discord health report delivered.")
+            state["health_day"]=day;state["health_layout"]=5;print("Discord health report delivered.")
         else:errors+=1
     report_files(result,now,config,catalog,(rs,ss),leads)
     if not args.dry_run:

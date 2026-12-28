@@ -5,7 +5,8 @@ def bundle_leads(data, watch, now, settings):
     stamp=m.timestamp(data.get("checked_at"))
     if stamp is None or not -60<=now.timestamp()-stamp<=36*3600:return []
     out={}
-    for row in data.get("items",[]):
+    if not isinstance(data.get("items"),list):return []
+    for row in data["items"]:
         if not isinstance(row,dict):continue
         q=row.get("quantity")
         if type(q) is not int or not 2<=q<=6:continue
@@ -14,12 +15,13 @@ def bundle_leads(data, watch, now, settings):
         if row.get("seller_verified") is not True or row.get("seller_name")!=p["retailer"] or row.get("currency")!="USD":continue
         if not all(isinstance(row.get(k),str) and row[k].strip() for k in ("fulfillment_evidence","evidence")):continue
         price=m.money(row.get("unit_price")); inbound=m.nonnegative(row.get("inbound_total")); outbound=m.nonnegative(row.get("outbound_total"))
-        if price is None or inbound is None or outbound is None:continue
+        if price is None or inbound is None or outbound is None or price>p["max_price"]:continue
         landed=(price*q+inbound)*(1+settings["purchase_tax"])
         if landed>min(20,settings["budget"]) or landed/q>settings["max_unit_cost"]:continue
         pid=p["product_id"]; key=pid+"--bundle-"+str(q)
         rows=[]
-        for x in row.get("sales",[]):
+        if not isinstance(row.get("sales"),list):continue
+        for x in row["sales"]:
             if not isinstance(x,dict):continue
             if x.get("product_id")!=pid or type(x.get("quantity")) is not int or x["quantity"]!=q:continue
             if not all(x.get(k) is True for k in ("verified","exact_match","completed","gross_includes_shipping","sealed")):continue
