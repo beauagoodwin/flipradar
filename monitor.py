@@ -375,11 +375,12 @@ def notify(p,result,kind,rank=1,total=1):
     title=prefix+safe_label(p["name"])+" — "+net+" est. profit"
     status="CHECK STOCK • Sales-backed price lead" if kind=="sales-lead" else "STOCK SIGNAL • Sales-backed candidate"
     desc=(f"**{net} net  |  {roi} ROI**\n"
-          f"[{safe_label(p['retailer'],50)} — ${result['price']:.2f}]({p['url']}) · **${e['landed']:.2f} landed**\n"
+          f"[{safe_label(p['retailer'],50)} — ${result['price']:.2f}/unit]({p['url']}) · **${e['landed']:.2f} landed**\n"
+          f"Buy {result.get('quantity',1)} unit(s); sell as one listing.\n"
           f"{status}\n"
           f"**{e['sales_count']}** sold / 60d · **{e['recent_sales']}** sold / 14d\n"
           f"Avg actual gross sold ${e['avg_sale']:.2f} · conservative resale estimate ${e['sale_estimate']:.2f}\n"
-          "Check the exact item and checkout total before buying one.")
+          "Check exact variant, available quantity and checkout total before buying.")
     fields=[]
     # Direct sold-item links, not generic search results. Wrap into two compact rows.
     if evidence:
@@ -568,7 +569,7 @@ def health_report(results,config,feed_status,catalog_count,run_url,lead_count=0,
 def report_files(results,now,config,catalog,feed_status,leads):
     report={"checked_at":now.isoformat(),"products":results,"catalog_candidates":catalog,"qualified_research_leads":leads,"feeds":{"retail":feed_status[0],"sales":feed_status[1]}}
     (ROOT/"report.json").write_text(json.dumps(report,indent=2))
-    lines=["# FlipRadar 3.0 scan",f"Checked: {now.isoformat()} (UTC)", "",
+    lines=["# FlipRadar 4.0 scan",f"Checked: {now.isoformat()} (UTC)", "",
            f"**Retail feed:** {feed_status[0]} · **Sold feed:** {feed_status[1]}",
            "", "| Product / retailer | Stock signal | Retail | Net estimate | Notes |","|---|---|---:|---:|---|"]
     for r in results:
@@ -686,6 +687,11 @@ def main():
         try:documents.append(json.loads((ROOT/filename).read_text(encoding="utf-8")))
         except (OSError,ValueError):pass
     leads=[r for r in merge_research_documents(documents,now,settings) if locked_matches(r,watch)]
+    from bundle_monitor import bundle_leads
+    try:
+        bundle_data=json.loads((ROOT/"bundle_research.json").read_text(encoding="utf-8"))
+        leads.extend(bundle_leads(bundle_data,watch,now,settings))
+    except (OSError,ValueError,TypeError):pass
     print(f"Sales-backed research candidates: {len(leads)} (10 sales/60d, 3/14d, cost and profit filters)")
     research_sent=state.setdefault("research_sent",{})
     ranked=[]
@@ -718,9 +724,9 @@ def main():
     run_url=""
     if os.environ.get("GITHUB_REPOSITORY") and os.environ.get("GITHUB_RUN_ID"):
         run_url=f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-    if (args.force_health or state.get("health_layout")!=2 or not state.get("health_day") or (local.hour>=settings["health_hour_central"] and state.get("health_day")!=day)) and not args.dry_run:
+    if (args.force_health or state.get("health_layout")!=4 or not state.get("health_day") or (local.hour>=settings["health_hour_central"] and state.get("health_day")!=day)) and not args.dry_run:
         if health_report(result,config,(rs,ss),len(catalog),run_url,len([r for r in leads if r["product_id"] not in live_ids]),len(best),delivered):
-            state["health_day"]=day;state["health_layout"]=2;print("Discord health report delivered.")
+            state["health_day"]=day;state["health_layout"]=4;print("Discord health report delivered.")
         else:errors+=1
     report_files(result,now,config,catalog,(rs,ss),leads)
     if not args.dry_run:

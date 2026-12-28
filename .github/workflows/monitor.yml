@@ -5,6 +5,9 @@ on:
     paths:
       - '.github/workflows/monitor.yml'
       - 'monitor.py'
+      - 'bundle_monitor.py'
+      - 'bundle_research.json'
+      - 'tests/test_bundle_monitor.py'
       - 'tests/test_monitor.py'
       - 'config.json'
       - 'sales.csv'
