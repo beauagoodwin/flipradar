@@ -1,7 +1,52 @@
 {
   "history": {
+    "needoh-ginger-glowman": "2026-12-29",
     "needoh-nice-cube-candy-swirl": "2026-12-28",
-    "needoh-nice-cube-glitter-glow-assorted": "2026-12-28"
+    "needoh-nice-cube-glitter-glow-assorted": "2026-12-28",
+    "needoh-nice-cube-glow": "2026-12-29",
+    "needoh-nice-cube-wow-flake": "2026-12-29"
+  },
+  "observations": {
+    "needoh-ginger-glowman": {
+      "archived": 240,
+      "date": "2026-12-29",
+      "matches": [],
+      "may_be_truncated": true,
+      "refresh_days": 45,
+      "returned": 240
+    },
+    "needoh-nice-cube-glow": {
+      "archived": 239,
+      "date": "2026-12-29",
+      "matches": [
+        {
+          "median": 20.0,
+          "product_id": "needoh-nice-cube-glow",
+          "quantity": 1,
+          "sales_14d": 0,
+          "sales_60d": 1
+        }
+      ],
+      "may_be_truncated": true,
+      "refresh_days": 45,
+      "returned": 239
+    },
+    "needoh-nice-cube-wow-flake": {
+      "archived": 239,
+      "date": "2026-12-29",
+      "matches": [
+        {
+          "median": 16.0,
+          "product_id": "needoh-nice-cube-wow-flake",
+          "quantity": 1,
+          "sales_14d": 2,
+          "sales_60d": 2
+        }
+      ],
+      "may_be_truncated": true,
+      "refresh_days": 45,
+      "returned": 239
+    }
   },
   "reservations": [
     {
