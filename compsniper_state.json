@@ -21,6 +21,36 @@
       "product_id": "needoh-nice-cube-glitter-glow-assorted",
       "query": "NeeDoh glitter glow",
       "run": "52338652492-1"
+    },
+    {
+      "date": "2026-12-29",
+      "members": [
+        "needoh-nice-cube-wow-flake"
+      ],
+      "product_id": "needoh-nice-cube-wow-flake",
+      "query": "NeeDoh wow flake",
+      "run": "52536973377-1",
+      "sold_after": "2026-10-31"
+    },
+    {
+      "date": "2026-12-29",
+      "members": [
+        "needoh-nice-cube-glow"
+      ],
+      "product_id": "needoh-nice-cube-glow",
+      "query": "NeeDoh nice cube glow",
+      "run": "52536973377-1",
+      "sold_after": "2026-10-31"
+    },
+    {
+      "date": "2026-12-29",
+      "members": [
+        "needoh-ginger-glowman"
+      ],
+      "product_id": "needoh-ginger-glowman",
+      "query": "NeeDoh Ginger Glowman",
+      "run": "52536973377-1",
+      "sold_after": "2026-10-31"
     }
   ],
   "schema_version": 1,
