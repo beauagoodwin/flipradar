@@ -96,6 +96,38 @@
       "query": "NeeDoh Ginger Glowman",
       "run": "52536973377-1",
       "sold_after": "2026-10-31"
+    },
+    {
+      "date": "2026-12-30",
+      "members": [
+        "needoh-polar-penguin"
+      ],
+      "product_id": "needoh-polar-penguin",
+      "query": "NeeDoh Polar Glow Penguin",
+      "run": "52765748990-1",
+      "sold_after": "2026-11-01"
+    },
+    {
+      "date": "2026-12-30",
+      "members": [
+        "needoh-nice-cube-swirl"
+      ],
+      "product_id": "needoh-nice-cube-swirl",
+      "query": "NeeDoh Nice Cube Swirl",
+      "run": "52765748990-1",
+      "sold_after": "2026-11-01"
+    },
+    {
+      "date": "2026-12-30",
+      "members": [
+        "needoh-nice-cube",
+        "needoh-nice-cube-blue",
+        "needoh-nice-cube-purple"
+      ],
+      "product_id": "needoh-nice-cube",
+      "query": "NeeDoh Nice Cube",
+      "run": "52765748990-1",
+      "sold_after": "2026-11-01"
     }
   ],
   "schema_version": 1,
