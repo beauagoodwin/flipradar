@@ -1,10 +1,13 @@
 {
   "history": {
     "needoh-ginger-glowman": "2026-12-29",
+    "needoh-nice-cube": "2026-12-30",
     "needoh-nice-cube-candy-swirl": "2026-12-28",
     "needoh-nice-cube-glitter-glow-assorted": "2026-12-28",
     "needoh-nice-cube-glow": "2026-12-29",
-    "needoh-nice-cube-wow-flake": "2026-12-29"
+    "needoh-nice-cube-swirl": "2026-12-30",
+    "needoh-nice-cube-wow-flake": "2026-12-29",
+    "needoh-polar-penguin": "2026-12-30"
   },
   "observations": {
     "needoh-ginger-glowman": {
@@ -14,6 +17,14 @@
       "may_be_truncated": true,
       "refresh_days": 45,
       "returned": 240
+    },
+    "needoh-nice-cube": {
+      "archived": 233,
+      "date": "2026-12-30",
+      "matches": [],
+      "may_be_truncated": true,
+      "refresh_days": 45,
+      "returned": 233
     },
     "needoh-nice-cube-glow": {
       "archived": 239,
@@ -31,6 +42,14 @@
       "refresh_days": 45,
       "returned": 239
     },
+    "needoh-nice-cube-swirl": {
+      "archived": 238,
+      "date": "2026-12-30",
+      "matches": [],
+      "may_be_truncated": true,
+      "refresh_days": 45,
+      "returned": 238
+    },
     "needoh-nice-cube-wow-flake": {
       "archived": 239,
       "date": "2026-12-29",
@@ -46,6 +65,14 @@
       "may_be_truncated": true,
       "refresh_days": 45,
       "returned": 239
+    },
+    "needoh-polar-penguin": {
+      "archived": 240,
+      "date": "2026-12-30",
+      "matches": [],
+      "may_be_truncated": true,
+      "refresh_days": 45,
+      "returned": 240
     }
   },
   "reservations": [

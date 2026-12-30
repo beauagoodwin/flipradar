@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-12-29T14:04:28.185195+00:00",
+  "checked_at": "2026-12-30T14:04:09.012926+00:00",
   "items": [
     {
       "completed": true,
@@ -50,21 +50,6 @@
       "sold_date": "2026-12-25",
       "source": "compsniper",
       "source_url": "https://www.ebay.com/itm/940154526838",
-      "verified": true
-    },
-    {
-      "completed": true,
-      "condition": "new",
-      "currency": "USD",
-      "exact_match": true,
-      "gross_includes_shipping": true,
-      "gross_usd": 29.0,
-      "product_id": "needoh-nice-cube-candy-swirl",
-      "quantity": 2,
-      "sale_id": "960325328387",
-      "sealed": true,
-      "sold_date": "2026-12-27",
-      "source_url": "https://www.ebay.com/itm/960325328387",
       "verified": true
     }
   ],
