@@ -155,6 +155,37 @@
       "query": "NeeDoh Nice Cube",
       "run": "52765748990-1",
       "sold_after": "2026-11-01"
+    },
+    {
+      "date": "2026-12-31",
+      "members": [
+        "needoh-nice-berg"
+      ],
+      "product_id": "needoh-nice-berg",
+      "query": "NeeDoh Nice Berg",
+      "run": "52978086514-1",
+      "sold_after": "2026-11-02"
+    },
+    {
+      "date": "2026-12-31",
+      "members": [
+        "needoh-dream-drop",
+        "needoh-dream-drop-pink"
+      ],
+      "product_id": "needoh-dream-drop",
+      "query": "NeeDoh Dream Drop",
+      "run": "52978086514-1",
+      "sold_after": "2026-11-02"
+    },
+    {
+      "date": "2026-12-31",
+      "members": [
+        "needoh-gumdrop"
+      ],
+      "product_id": "needoh-gumdrop",
+      "query": "Needoh Gumdrop",
+      "run": "52978086514-1",
+      "sold_after": "2026-11-02"
     }
   ],
   "schema_version": 1,
