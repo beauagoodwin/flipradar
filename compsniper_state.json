@@ -213,6 +213,36 @@
       "query": "Needoh Gumdrop",
       "run": "52978086514-1",
       "sold_after": "2026-11-02"
+    },
+    {
+      "date": "2027-01-01",
+      "members": [
+        "needoh-nice-ice-baby"
+      ],
+      "product_id": "needoh-nice-ice-baby",
+      "query": "NeeDoh nice ice baby",
+      "run": "53148491182-1",
+      "sold_after": "2026-11-03"
+    },
+    {
+      "date": "2027-01-01",
+      "members": [
+        "needoh-color-change-cube"
+      ],
+      "product_id": "needoh-color-change-cube",
+      "query": "NeeDoh Color Changing Cube",
+      "run": "53148491182-1",
+      "sold_after": "2026-11-03"
+    },
+    {
+      "date": "2027-01-01",
+      "members": [
+        "needoh-color-change"
+      ],
+      "product_id": "needoh-color-change",
+      "query": "NeeDoh Color Change Squeeze Ball, Assorted Colors",
+      "run": "53148491182-1",
+      "sold_after": "2026-11-03"
     }
   ],
   "schema_version": 1,
