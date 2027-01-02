@@ -270,6 +270,36 @@
       "query": "NeeDoh Color Change Squeeze Ball, Assorted Colors",
       "run": "53148491182-1",
       "sold_after": "2026-11-03"
+    },
+    {
+      "date": "2027-01-02",
+      "members": [
+        "needoh-teenie-fuzz"
+      ],
+      "product_id": "needoh-teenie-fuzz",
+      "query": "Teenie NeeDoh Fuzz Ball",
+      "run": "53306241570-1",
+      "sold_after": "2026-11-04"
+    },
+    {
+      "date": "2027-01-02",
+      "members": [
+        "needoh-super-fuzz"
+      ],
+      "product_id": "needoh-super-fuzz",
+      "query": "Super NeeDoh Fuzz Ball",
+      "run": "53306241570-1",
+      "sold_after": "2026-11-04"
+    },
+    {
+      "date": "2027-01-02",
+      "members": [
+        "needoh-fuzz-ball-assorted"
+      ],
+      "product_id": "needoh-fuzz-ball-assorted",
+      "query": "NeeDoh fuzz ball",
+      "run": "53306241570-1",
+      "sold_after": "2026-11-04"
     }
   ],
   "schema_version": 1,
